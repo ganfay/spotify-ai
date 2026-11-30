@@ -451,6 +451,8 @@ html[data-sai-theme="glass"] .main-nowPlayingWidget-coverArt img { border-radius
 html[data-sai-theme="glass"] .x-entityImage-imageContainer { border-radius: 10px !important; }
 html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-coverArtContainer, .main-nowPlayingWidget-coverArt, .main-nowPlayingWidget-coverArt .cover-art) { border-radius: 12px !important; }
 html[data-sai-theme="glass"] :is(.view-homeShortcutsGrid-imageWrapper, .view-homeShortcutsGrid-imageContainer) { border-radius: 10px !important; }
+/* The Home shortcut card gets the same rounding as its cover, so their corners line up. */
+html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut { border-radius: 10px !important; overflow: hidden; }
 /* Any other box directly around a cover (cards on Home paint it in the cover's main colour while
    the picture loads; their class names change with every Spotify version). No specificity, so
    the player bar's 12 px above wins. */
