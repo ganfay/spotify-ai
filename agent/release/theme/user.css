@@ -368,12 +368,59 @@ html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root_
   --cinema-mode-bg-color-to: transparent !important;
 }
 /* Rows of the "What's New" feed are painted in the page's solid colour: tinted like the islands. */
-html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"] { background-color: rgba(var(--spice-rgb-text), .05) !important; }
-html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(var(--spice-rgb-text), .09) !important; }
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"]:has(img) { background-color: rgba(var(--spice-rgb-text), .05) !important; }
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"]:has(img):hover { background-color: rgba(var(--spice-rgb-text), .09) !important; }
 
 /* Inside the island the title fade is softer, so no dark band shows at its top. */
 html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__cinema-view > div[style*="--header-text-color"]::before {
   background: linear-gradient(rgba(var(--spice-rgb-main), .3), rgba(var(--spice-rgb-main), 0)) !important; }
+
+/* See-through looks (Glass, gradient, own picture): Spotify's solid parts that showed as
+   dark blocks on the see-through panels. */
+/* The sticky filter bar (All / Music / Podcasts) on Home is painted in the solid page colour
+   once scrolled: frosted glass instead. */
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .main-home-filterChipsContainer::before {
+  background-color: rgba(var(--sai-panel-rgb, var(--spice-rgb-main)), .45) !important;
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+}
+/* Arrows that scroll a row of chips (Library, Search): glass circles. */
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .search-searchCategory-carouselButton {
+  --chevrons-button-color: rgba(255,255,255,.10);
+  --chevrons-button-hover-color: rgba(255,255,255,.20);
+  --chevrons-button-backdrop-filter: blur(12px);
+}
+/* Cover shadows were heavy black boxes on the see-through panels: a soft one. */
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .Root__main-view .main-cardImage-imageWrapper {
+  box-shadow: 0 6px 16px rgba(0,0,0,.22) !important;
+}
+/* Artist page header: when scrolled, Spotify fades a layer in the artist's colour over the
+   photo. On a see-through panel it stayed as a coloured box: instead the photo itself fades
+   out over the first 380px of scrolling (the main view's own scroll timeline; Spotify's
+   --scroll stops updating part way). */
+@keyframes sai-hero-out { to { opacity: 0; } }
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .Root__main-view [data-testid="background-image"] + div::after { display: none !important; }
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .Root__main-view div:has(> [data-testid="background-image"]) {
+  animation: sai-hero-out linear both;
+  animation-timeline: --main-view-scroll;
+  animation-range: 0 380px;
+}
+/* The bar that sticks to the top of a scrolled page (play button + title): frosted glass. */
+html:is([data-sai-theme="glass"], [data-sai-gradient="on"], [data-sai-photo]) .main-topBar-background {
+  background-color: rgba(var(--sai-panel-rgb, var(--spice-rgb-main)), .5) !important;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0)) !important;
+  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(24px) saturate(1.3);
+  box-shadow: inset 0 -1px 0 rgba(255,255,255,.08);
+}
+/* Glass cards: hovered, a rounded frosted pane with a light edge (iOS-style). */
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="card"] { border-radius: 16px !important; transition: background-color .2s, box-shadow .2s; }
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="card"]:hover {
+  background-color: rgba(255,255,255,.08) !important;
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.10), inset 0 1px 0 rgba(255,255,255,.12);
+}
 
 /* =================================================================== GLASS
    The cover of the playing song, blurred, fills the window; the panels float
@@ -457,13 +504,15 @@ html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut { border-radius: 1
    the picture loads; their class names change with every Spotify version). No specificity, so
    the player bar's 12 px above wins. */
 html[data-sai-theme="glass"] :where(:has(> img.main-image-image)) { border-radius: 10px; }
+/* Artists stay round, as in stock Spotify (their picture and its box). */
+html[data-sai-theme="glass"] .main-cardImage-circular :is(.main-image-image, :has(> img.main-image-image)), html[data-sai-theme="glass"] img.main-cardImage-circular { border-radius: 50% !important; }
 html[data-sai-theme="glass"] :is(.main-actionBar-ActionBarPlayButtonContainer, .main-playButton-PlayButton) [class*="button-primary__inner"] { box-shadow: 0 8px 26px rgba(0,0,0,.4) !important; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar { background: rgba(255,255,255,.14) !important; color: #fff !important; border-radius: 0 0 20px 20px; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !important; fill: #fff !important; }
 
 /* Rows of the "What's New" feed are painted in the page's solid colour: glass like the cards. */
-html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"] { background-color: rgba(255,255,255,.05) !important; }
-html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(255,255,255,.09) !important; }
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:has(img) { background-color: rgba(255,255,255,.05) !important; }
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:has(img):hover { background-color: rgba(255,255,255,.09) !important; }
 
 /* Glass, lyrics view (normal and full screen): a glass island like the others, with Spotify's
    own font and plain line colours. */
