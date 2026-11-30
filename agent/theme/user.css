@@ -352,6 +352,29 @@ html[data-sai-look] .main-trackList-trackListRow {
   border-radius: 4px;
 }
 
+/* Gradient and own-picture looks: the lyrics view is an island like the three panels (a step
+   lighter than the gaps, hairline edge, Spotify's rounding), in normal and full screen alike. */
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__cinema-view {
+  background-color: rgba(var(--spice-rgb-text), var(--sai-island)) !important;
+  outline: 1px solid rgba(var(--spice-rgb-text), var(--sai-island-edge)) !important;
+  outline-offset: -1px;
+  border-radius: 8px;
+  overflow: hidden;
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+}
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__cinema-view [style*="--cinema-mode-bg-color"] {
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+}
+/* Rows of the "What's New" feed are painted in the page's solid colour: tinted like the islands. */
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"] { background-color: rgba(var(--spice-rgb-text), .05) !important; }
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(var(--spice-rgb-text), .09) !important; }
+
+/* Inside the island the title fade is softer, so no dark band shows at its top. */
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme]) .Root__cinema-view > div[style*="--header-text-color"]::before {
+  background: linear-gradient(rgba(var(--spice-rgb-main), .3), rgba(var(--spice-rgb-main), 0)) !important; }
+
 /* =================================================================== GLASS
    The cover of the playing song, blurred, fills the window; the panels float
    on it as frosted glass. (Blur is work for the graphics card.) */
