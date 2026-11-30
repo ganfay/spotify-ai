@@ -303,8 +303,10 @@ html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-vie
 /* Glass in full screen with the lyrics view: like stock, a black surround and a black player bar. */
 html[data-sai-theme="glass"] body:fullscreen .Root__top-container:has(> .Root__cinema-view) { background: #000 !important; }
 html[data-sai-theme="glass"] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar { background: #000 !important; border-radius: 0 !important; margin: 0 !important; }
-/* With the cinema view see-through, the right panel underneath would show through it. */
-html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme="glass"]) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar { visibility: hidden; }
+/* With the cinema view see-through, the right panel underneath would show through it. Only
+   when it holds the "Now playing" view (which lies under the lyrics view): Queue, Listening
+   activity and others sit next to it and must stay visible. */
+html:is([data-sai-gradient="on"], [data-sai-photo]):not([data-sai-theme="glass"]) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar:has([data-npv-root]) { visibility: hidden; }
 /* The small lyrics card in "Now playing" keeps a card of its own. */
 html[data-sai-look] [data-testid="lyrics-npv-section"],
 html[data-sai-look] [data-testid="lyrics-npv-section"] [style*="--lyrics-color-background"] {
@@ -471,7 +473,7 @@ html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view [style*="-
   --lyrics-color-inactive: rgba(255,255,255,.42) !important;
   --lyrics-color-passed: rgba(255,255,255,.68) !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar { visibility: hidden; }
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar:has([data-npv-root]) { visibility: hidden; }
 
 /* ----------------------------------------------------------- small, any look */
 /* Cinema mode has a black frame of its own; over a backdrop it is a black box. */
