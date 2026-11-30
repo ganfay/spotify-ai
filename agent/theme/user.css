@@ -300,9 +300,6 @@ html[data-sai-look]:not([data-sai-theme="glass"]) .Root__cinema-view > div[style
 html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) > .Root__globalNav { visibility: hidden; }
 html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar {
   border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
-/* Glass in full screen with the lyrics view: like stock, a black surround and a black player bar. */
-html[data-sai-theme="glass"] body:fullscreen .Root__top-container:has(> .Root__cinema-view) { background: #000 !important; }
-html[data-sai-theme="glass"] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar { background: #000 !important; border-radius: 0 !important; margin: 0 !important; }
 /* With the cinema view see-through, the right panel underneath would show through it. Only
    when it holds the "Now playing" view (which lies under the lyrics view): Queue, Listening
    activity and others sit next to it and must stay visible. */
@@ -443,9 +440,9 @@ html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !import
 html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"] { background-color: rgba(255,255,255,.05) !important; }
 html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(255,255,255,.09) !important; }
 
-/* Glass, lyrics view in the normal (not full-screen) mode: a glass island like the others,
-   with Spotify's own font and plain line colours. Full screen stays as Spotify draws it. */
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view {
+/* Glass, lyrics view (normal and full screen): a glass island like the others, with Spotify's
+   own font and plain line colours. */
+html[data-sai-theme="glass"] .Root__cinema-view {
   background-color: rgba(var(--sai-panel-rgb), var(--sai-panel)) !important;
   border: 1px solid rgba(255,255,255,.10);
   border-radius: 20px;
@@ -455,25 +452,25 @@ html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view {
   --cinema-mode-bg-color-from: transparent !important;
   --cinema-mode-bg-color-to: transparent !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view :is(.main-actionBar-ActionBarContainer, [style*="--background-base"]) {
+html[data-sai-theme="glass"] .Root__cinema-view :is(.main-actionBar-ActionBarContainer, [style*="--background-base"]) {
   --background-base: transparent !important;
   background-color: transparent !important;
   outline-color: transparent !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view [style*="--cinema-mode-bg-color"] {
+html[data-sai-theme="glass"] .Root__cinema-view [style*="--cinema-mode-bg-color"] {
   --cinema-mode-bg-color-from: transparent !important;
   --cinema-mode-bg-color-to: transparent !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view > div[style*="--header-text-color"]::before {
+html[data-sai-theme="glass"] .Root__cinema-view > div[style*="--header-text-color"]::before {
   background: linear-gradient(rgba(var(--sai-panel-rgb), .55), rgba(var(--sai-panel-rgb), 0)) !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view [style*="--lyrics-color-background"] {
+html[data-sai-theme="glass"] .Root__cinema-view [style*="--lyrics-color-background"] {
   --lyrics-color-background: transparent !important;
   --lyrics-color-active: #fff !important;
   --lyrics-color-inactive: rgba(255,255,255,.42) !important;
   --lyrics-color-passed: rgba(255,255,255,.68) !important;
 }
-html[data-sai-theme="glass"] body:not(:fullscreen) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar:has([data-npv-root]) { visibility: hidden; }
+html[data-sai-theme="glass"] .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar:has([data-npv-root]) { visibility: hidden; }
 
 /* ----------------------------------------------------------- small, any look */
 /* Cinema mode has a black frame of its own; over a backdrop it is a black box. */
