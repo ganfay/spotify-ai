@@ -424,6 +424,15 @@ html[data-sai-theme="glass"] .main-image-image,
 html[data-sai-theme="glass"] .main-trackList-rowImage { border-radius: 10px !important; }
 html[data-sai-theme="glass"] .main-entityHeader-image { border-radius: 18px !important; box-shadow: 0 18px 50px rgba(0,0,0,.5) !important; }
 html[data-sai-theme="glass"] .main-nowPlayingWidget-coverArt img { border-radius: 12px !important; }
+/* The frames around those pictures (with a light background and a shadow) keep Spotify's
+   smaller corners: give them the same rounding, or their corners show around the picture. */
+html[data-sai-theme="glass"] .x-entityImage-imageContainer { border-radius: 10px !important; }
+html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-coverArtContainer, .main-nowPlayingWidget-coverArt, .main-nowPlayingWidget-coverArt .cover-art) { border-radius: 12px !important; }
+html[data-sai-theme="glass"] :is(.view-homeShortcutsGrid-imageWrapper, .view-homeShortcutsGrid-imageContainer) { border-radius: 10px !important; }
+/* Any other box directly around a cover (cards on Home paint it in the cover's main colour while
+   the picture loads; their class names change with every Spotify version). No specificity, so
+   the player bar's 12 px above wins. */
+html[data-sai-theme="glass"] :where(:has(> img.main-image-image)) { border-radius: 10px; }
 html[data-sai-theme="glass"] :is(.main-actionBar-ActionBarPlayButtonContainer, .main-playButton-PlayButton) [class*="button-primary__inner"] { box-shadow: 0 8px 26px rgba(0,0,0,.4) !important; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar { background: rgba(255,255,255,.14) !important; color: #fff !important; border-radius: 0 0 20px 20px; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !important; fill: #fff !important; }
