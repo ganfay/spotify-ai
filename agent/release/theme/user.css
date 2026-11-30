@@ -432,6 +432,38 @@ html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !import
 html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"] { background-color: rgba(255,255,255,.05) !important; }
 html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(255,255,255,.09) !important; }
 
+/* Glass, lyrics view in the normal (not full-screen) mode: a glass island like the others,
+   with Spotify's own font and plain line colours. Full screen stays as Spotify draws it. */
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view {
+  background-color: rgba(var(--sai-panel-rgb), var(--sai-panel)) !important;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 20px;
+  box-shadow: 0 12px 44px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08);
+  overflow: hidden;
+  outline-color: transparent !important;
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+}
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view :is(.main-actionBar-ActionBarContainer, [style*="--background-base"]) {
+  --background-base: transparent !important;
+  background-color: transparent !important;
+  outline-color: transparent !important;
+}
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view [style*="--cinema-mode-bg-color"] {
+  --cinema-mode-bg-color-from: transparent !important;
+  --cinema-mode-bg-color-to: transparent !important;
+}
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view > div[style*="--header-text-color"]::before {
+  background: linear-gradient(rgba(var(--sai-panel-rgb), .55), rgba(var(--sai-panel-rgb), 0)) !important;
+}
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__cinema-view [style*="--lyrics-color-background"] {
+  --lyrics-color-background: transparent !important;
+  --lyrics-color-active: #fff !important;
+  --lyrics-color-inactive: rgba(255,255,255,.42) !important;
+  --lyrics-color-passed: rgba(255,255,255,.68) !important;
+}
+html[data-sai-theme="glass"] body:not(:fullscreen) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar { visibility: hidden; }
+
 /* ----------------------------------------------------------- small, any look */
 /* Cinema mode has a black frame of its own; over a backdrop it is a black box. */
 html[data-sai-look]:not([data-sai-theme="glass"]) .Root__cinema-view { outline-color: transparent; }
