@@ -291,6 +291,14 @@ html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .R
    look's background. A fade in the look's own background colour keeps the title readable. */
 html[data-sai-look] .Root__cinema-view > div[style*="--header-text-color"]::before {
   background: linear-gradient(rgba(var(--spice-rgb-main), .55), rgba(var(--spice-rgb-main), 0)) !important; }
+/* Full screen (Spotify puts <body> in full screen): the lyrics view covers the whole window, so
+   the top bar under it must not show through, the gap around it is filled with the same veil,
+   and the player bar loses the frame a look gives it (Spotify hides the controls when idle,
+   and an empty frame was left behind). */
+html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) > .Root__globalNav { visibility: hidden; }
+html[data-sai-theme="glass"] body:fullscreen .Root__cinema-view { outline: 8px solid rgba(8,8,14,.62) !important; }
+html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar {
+  border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
 /* With the cinema view see-through, the right panel underneath would show through it. */
 html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .Root__top-container:has(> .Root__cinema-view) > .Root__right-sidebar { visibility: hidden; }
 /* The small lyrics card in "Now playing" keeps a card of its own. */
@@ -348,11 +356,9 @@ html[data-sai-look] .main-trackList-trackListRow {
 html[data-sai-theme="glass"] {
   --sai-panel-rgb: 18,18,26;
   --sai-panel: .36;
-  --spice-card: rgba(255,255,255,.10) !important;
-  --spice-main-elevated: rgba(40,40,56,.72) !important;
-  --spice-highlight: rgba(255,255,255,.08) !important;
-  --spice-highlight-elevated: rgba(255,255,255,.14) !important;
-  --spice-tab-active: rgba(255,255,255,.14) !important;
+  /* The see-through "raised" colours come from the rule for all looks, inside the panels only.
+     Set here for the whole window they also made menus and pop-ups (which live outside the
+     panels) see-through, with the page showing through their text. */
 }
 /* The base colour sits on <html> and <body> is clear: layers placed behind the
    content with z-index -1 would otherwise be covered by the body's own background. */
@@ -417,6 +423,10 @@ html[data-sai-theme="glass"] .main-nowPlayingWidget-coverArt img { border-radius
 html[data-sai-theme="glass"] :is(.main-actionBar-ActionBarPlayButtonContainer, .main-playButton-PlayButton) [class*="button-primary__inner"] { box-shadow: 0 8px 26px rgba(0,0,0,.4) !important; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar { background: rgba(255,255,255,.14) !important; color: #fff !important; border-radius: 0 0 20px 20px; }
 html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !important; fill: #fff !important; }
+
+/* Rows of the "What's New" feed are painted in the page's solid colour: glass like the cards. */
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"] { background-color: rgba(255,255,255,.05) !important; }
+html[data-sai-theme="glass"] .Root__main-view [data-encore-id="listRow"]:hover { background-color: rgba(255,255,255,.09) !important; }
 
 /* ----------------------------------------------------------- small, any look */
 /* Cinema mode has a black frame of its own; over a backdrop it is a black box. */
