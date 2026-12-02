@@ -295,11 +295,13 @@ html[data-sai-look]:not([data-sai-theme="glass"]) .Root__cinema-view > div[style
   background: linear-gradient(rgba(var(--spice-rgb-main), .55), rgba(var(--spice-rgb-main), 0)) !important; }
 /* Full screen (Spotify puts <body> in full screen): the lyrics view covers the whole window, so
    the top bar under it must not show through, the gap around it is filled with the same veil,
-   and the player bar loses the frame a look gives it (Spotify hides the controls when idle,
-   and an empty frame was left behind). */
+   and the player bar loses the frame a look gives it. */
 html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) > .Root__globalNav { visibility: hidden; }
-html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar {
-  border-color: transparent !important; box-shadow: none !important; background: transparent !important; }
+/* After a few seconds without the mouse (full screen or not) Spotify hides the controls and
+   stretches the lyrics view down over the player bar: the bar's empty frame stayed on top. */
+html[data-sai-look] body:fullscreen .Root__top-container:has(> .Root__cinema-view) .Root__now-playing-bar,
+html[data-sai-look] .Root__top-container:has(> .Root__cinema-view--controls-hidden) .Root__now-playing-bar {
+  border-color: transparent !important; box-shadow: none !important; background: transparent !important; backdrop-filter: none !important; }
 /* With the cinema view see-through, the right panel underneath would show through it. Only
    when it holds the "Now playing" view (which lies under the lyrics view): Queue, Listening
    activity and others sit next to it and must stay visible. */
