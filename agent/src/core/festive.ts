@@ -167,7 +167,8 @@ class Sky {
     // Where the player bar is (snow piles up on it), and whether music plays (snow slows when paused).
     const watch = setInterval(() => {
       const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
-      this.bar = bar && bar.height > 0 ? { top: bar.top, left: bar.left, right: bar.right } : { top: Infinity, left: 0, right: 0 };
+      const hidden = document.documentElement.hasAttribute("data-sai-immersive");
+      this.bar = bar && bar.height > 0 && !hidden ? { top: bar.top, left: bar.left, right: bar.right } : { top: Infinity, left: 0, right: 0 };
       const p = spicetify()?.Player;
       this.playing = typeof p?.isPlaying === "function" ? !!p.isPlaying() : true;
     }, 1000);
@@ -417,6 +418,8 @@ const STYLE = `
 #sai-festive-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483003;pointer-events:none;text-align:center;font:900 64px/1.1 var(--encore-title-font-stack,system-ui,sans-serif);color:#fff;text-shadow:0 0 18px #ffd84d,0 4px 18px #000c;animation:sai-pop .6s cubic-bezier(.2,1.6,.4,1) both}
 #sai-festive-banner small{display:block;font-size:22px;font-weight:700;margin-top:10px;opacity:.9}
 @keyframes sai-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
+#sai-festive-lights,.sai-festive-hat,.sai-festive-deco{transition:opacity .6s}
+html[data-sai-immersive] :is(#sai-festive-lights,.sai-festive-hat,.sai-festive-deco){opacity:0!important}
 @media (prefers-reduced-motion: reduce){#sai-festive-lights i,.sai-festive-gift.landed{animation:none}}
 `;
 
@@ -688,6 +691,13 @@ export function applyFestive(f: Festive | null): void {
   const state: State = { sky: null, stops: [], style };
   current = state;
   const sky = () => (state.sky ??= new Sky(0));
+  // When Spotify hides its controls (lyrics or full screen, a few seconds without the mouse),
+  // everything that hangs on them hides too; only the snow stays.
+  const immersive = setInterval(() => {
+    const on = !!document.querySelector(".Root__cinema-view--controls-hidden");
+    if (on !== document.documentElement.hasAttribute("data-sai-immersive")) document.documentElement.toggleAttribute("data-sai-immersive", on);
+  }, 400);
+  state.stops.push(() => { clearInterval(immersive); document.documentElement.removeAttribute("data-sai-immersive"); });
   if (f.snow > 0) sky().setLevel(f.snow);
   if (f.lights) state.stops.push(lights());
   if (f.hats) state.stops.push(hats());
