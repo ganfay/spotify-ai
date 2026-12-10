@@ -185,5 +185,5 @@ Wanted by the owner, not started — see "Next big things" below.
 ## Waiting on the owner
 
 - A run of the Windows installer on his own machine (dual boot) and of the macOS one by his friend, with a look at the interface and the ads.
-- When Spotify publishes a newer version: the daily `watch` check opens an issue; the owner checks the interface on Windows, then `SPOTIFY_MAX` is raised. Last time: 1.3.11.2657 on 2026-11-27 (issue #2), checked by the owner and raised on 2026-11-28.
+- When Spotify publishes a newer version: the daily `watch` check opens an issue; the owner checks the interface on Windows, then `SPOTIFY_MAX` is raised. Last time: 1.3.11.2657 on 2026-11-27 (issue #2), checked by the owner and raised on 2026-11-28. Then 1.3.13.2972 (issue #3, from 2026-12-04): forced CI installs passed on Windows and macOS, raised on 2026-12-10 **without** a person checking the interface. Watch for a black screen on Windows: Spicetify issue about 1.3.12 with `experimental_features` on (not reproduced by its maintainers).
 - The three checks listed under "Not verified yet" that only he can do (ads after switching off, language filter on the big playlist, stats on the phone).

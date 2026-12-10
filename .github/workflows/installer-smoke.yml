@@ -26,7 +26,7 @@ jobs:
       run:
         shell: powershell   # Windows PowerShell 5.1, what users have
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Syntax (PowerShell 5.1)
         run: |
           $errors = $null
@@ -107,7 +107,7 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Syntax (the bash that macOS ships)
         run: /bin/bash --version | head -1 && /bin/bash -n install.sh
       - name: Install (from the folder)

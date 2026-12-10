@@ -25,7 +25,7 @@ jobs:
       pinned: ${{ steps.compare.outputs.pinned }}
       latest: ${{ steps.compare.outputs.latest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: compare
         env:
           GH_TOKEN: ${{ github.token }}
