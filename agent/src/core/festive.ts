@@ -268,7 +268,8 @@ class Sky {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     const speed = (this.playing ? 1 : 0.35) * step;
-    const wind = Math.sin(now / 7000) * 0.4 + (this.wanted > 150 ? 1.1 : 0);
+    // Gusts blow both ways in turn, so the snow does not pile up on one side of the window.
+    const wind = Math.sin(now / 7000) * 0.4 + (this.wanted > 150 ? Math.sin(now / 4300) * 1.2 : 0);
     const col = 6;
     for (let i = this.flakes.length - 1; i >= 0; i--) {
       const f = this.flakes[i]!;
@@ -295,10 +296,13 @@ class Sky {
         this.respawn(i);
         continue;
       }
-      if (f.y > innerHeight + 10 || f.x < -30 || f.x > innerWidth + 30) {
+      if (f.y > innerHeight + 10) {
         this.respawn(i);
         continue;
       }
+      // Blown out on one side, it comes back on the other.
+      if (f.x > innerWidth + 20) f.x = -20;
+      else if (f.x < -20) f.x = innerWidth + 20;
       const sp = this.sprites[f.sprite]!;
       ctx.drawImage(sp, f.x * s - sp.width / 2, f.y * s - sp.height / 2);
     }
@@ -441,10 +445,10 @@ function lights(): () => void {
   return () => { removeEventListener("resize", draw); root.remove(); };
 }
 
-/** Where the hats sit: [selectors tried in turn, size relative to the element, offset left/up, tilt]. */
-const HATS: [string[], number, number, number, number][] = [
-  [['[data-testid="user-widget-link"]', ".main-userWidget-box"], 0.9, -0.22, -0.28, -18],
-  [[".main-nowPlayingWidget-coverArt", '[data-testid="now-playing-widget"] img'], 0.7, -0.24, -0.34, -16],
+/** Where the hats sit: [selectors tried in turn, hat width relative to the element, how far the brim comes down (share of the element), tilt]. */
+const HATS: [string[], number, number, number][] = [
+  [['[data-testid="user-widget-link"]', ".main-userWidget-box"], 0.78, 0.14, -6],
+  [[".main-nowPlayingWidget-coverArt", '[data-testid="now-playing-widget"] img'], 0.95, 0.16, -6],
 ];
 
 /** Santa hats as small pictures laid over Spotify's own avatar and cover (no clipping by its boxes). */
@@ -456,16 +460,17 @@ function hats(): () => void {
     return el;
   });
   const place = () => {
-    HATS.forEach(([selectors, size, left, up, tilt], i) => {
+    HATS.forEach(([selectors, size, down, tilt], i) => {
       const el = els[i]!;
       let target: Element | null = null;
       for (const sel of selectors) if ((target = document.querySelector(sel))) break;
       const r = target?.getBoundingClientRect();
       if (!r || r.width < 8) { el.style.opacity = "0"; return; }
-      const w = r.width * size;
-      // Never above the window's edge.
-      const top = Math.max(0, r.top + r.height * up - w * 0.2);
-      Object.assign(el.style, { opacity: "1", width: `${w}px`, height: `${w * 0.9}px`, left: `${r.left + r.width * left}px`, top: `${top}px`, transform: `rotate(${tilt}deg)` });
+      // The picture is 100 × 90: the brim spans x 4…70 and ends at y 80, the tip flops to the right.
+      const w = r.width * size, h = w * 0.9;
+      const left = r.left + r.width / 2 - w * 0.37;
+      const top = Math.max(0, r.top + r.height * down - h * (80 / 90));
+      Object.assign(el.style, { opacity: "1", width: `${w}px`, height: `${h}px`, left: `${left}px`, top: `${top}px`, transform: `rotate(${tilt}deg)`, transformOrigin: "37% 85%" });
     });
   };
   place();
@@ -523,7 +528,9 @@ function decor(): () => void {
     const show = !!bar && bar.height > 0;
     tree.style.display = snowman.style.display = show ? "" : "none";
     if (!show) return;
-    const right = nav && nav.width > 150 ? nav.right : bar.left + 300;
+    // The library slides away in the lyrics and full-screen views: the tree goes with it.
+    tree.style.display = nav && nav.width > 150 && nav.right > 150 ? "" : "none";
+    const right = nav ? nav.right : 0;
     Object.assign(tree.style, { width: "84px", height: "107px", left: `${right - 98}px`, top: `${bar.top - 108}px` });
     Object.assign(snowman.style, { width: "54px", height: "70px", left: `${bar.right - 74}px`, top: `${bar.top - 68}px` });
   };
@@ -672,6 +679,8 @@ export function applyFestive(f: Festive | null): void {
     current = null;
   }
   if (!f) return;
+  // A setting saved by an older version has fewer switches: the new ones start on.
+  f = { ...FESTIVE_DEFAULT, ...f };
   const style = document.createElement("style");
   style.id = "sai-festive-style";
   style.textContent = STYLE;
