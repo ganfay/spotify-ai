@@ -8,6 +8,7 @@ A desktop Spotify setup for Windows, macOS and Linux:
 - listening stats keep working (Recently played, Listening stats, Wrapped);
 - an AI agent inside Spotify that manages your playlists in plain language;
 - colours, gradients, your own background picture and the Glass theme for the whole Spotify (AI Playlists → Appearance);
+- New Year mode: snow that piles up on the player bar, a garland of lights, Santa hats, a flying sleigh and a countdown that ends in fireworks at midnight (AI Playlists → New Year mode; off until you switch it on);
 - you never enter API keys and never give your credentials to anyone.
 
 ![One Spotify, five looks: stock, Violet Night, Ocean, Sunset, Glass](docs/media/looks.gif)

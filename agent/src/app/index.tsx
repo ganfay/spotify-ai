@@ -9,6 +9,7 @@ import type { EntryRef, Playlist, Track } from "../spotify/types";
 
 import { AgentView } from "./agent";
 import { AppearanceView, looksReady } from "./appearance";
+import { NewYearView } from "./newyear";
 import { count, type Key, language, setLanguage, t } from "./i18n";
 import { SettingsView } from "./settings";
 import { Tour, tourSeen } from "./tour";
@@ -244,10 +245,10 @@ function LikedToPlaylist({ onBack }: { onBack: () => void }) {
   );
 }
 
-type FeatureId = "duplicates" | "agent" | "liked" | "language" | "split" | "cleanup" | "recommend" | "look";
+type FeatureId = "duplicates" | "agent" | "liked" | "language" | "split" | "cleanup" | "recommend" | "look" | "newyear";
 interface Feature {
   id: FeatureId;
-  icon: "copy" | "spark" | "globe" | "split" | "funnel" | "compass" | "heart" | "palette";
+  icon: "copy" | "spark" | "globe" | "split" | "funnel" | "compass" | "heart" | "palette" | "snow";
   /** AI features start the agent with a ready-made request for the chosen playlist. */
   ai: boolean;
 }
@@ -260,13 +261,19 @@ const FEATURES: Feature[] = [
   { id: "cleanup", icon: "funnel", ai: true },
   { id: "recommend", icon: "compass", ai: true },
   { id: "look", icon: "palette", ai: false },
+  { id: "newyear", icon: "snow", ai: false },
 ];
+/** In December and January the New Year card comes first. */
+const festiveSeason = () => [11, 0].includes(new Date().getMonth());
 
 function Home({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div style={css.cards} data-tour="cards">
       {/* The Appearance card appears only where the installer has set Spotify up for looks. */}
-      {FEATURES.filter((f) => f.id !== "look" || looksReady()).map((f, i) => (
+      {/* So does the New Year card: it needs the startup extension to stay on after a restart. */}
+      {FEATURES.filter((f) => !["look", "newyear"].includes(f.id) || looksReady())
+        .sort((a, b) => (festiveSeason() ? Number(b.id === "newyear") - Number(a.id === "newyear") : 0))
+        .map((f, i) => (
         <div key={f.id} className="sai-card" data-tour={f.id} style={{ ...css.card, animationDelay: `${i * 55}ms` }} onClick={() => onOpen(f.id)}>
           <div className="ico"><Icon name={f.icon} size={22} /></div>
           <div style={{ minWidth: 0 }}>
@@ -440,6 +447,8 @@ function App() {
     body = <AgentView onBack={home} onSettings={() => setTool("settings")} />;
   } else if (tool === "look") {
     body = <AppearanceView onBack={home} />;
+  } else if (tool === "newyear") {
+    body = <NewYearView onBack={home} />;
   } else if (tool === "liked") {
     body = <LikedToPlaylist onBack={home} />;
   } else if (feature?.ai && selected) {

@@ -105,6 +105,9 @@ export function GlobalStyles() {
       .sai-card:hover .ico { background: var(--spice-button, #1ed760); color: var(--sai-on-accent, #000); transform: scale(1.06) rotate(-4deg); }
       .sai-pill { -webkit-app-region: no-drag; position: relative; z-index: 1; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px 8px 12px; border-radius: 500px; border: 0; background: rgba(var(--spice-rgb-text, 255,255,255),.07); color: var(--spice-text, #fff); font-size: 13px; font-weight: 700; transition: background .15s, transform .15s; }
       .sai-pill:hover { background: rgba(var(--spice-rgb-text, 255,255,255),.14); }
+      .sai-pill.on { background: var(--spice-button, #1ed760); color: var(--sai-on-accent, #000); }
+      .sai-ny-hero { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 18px; padding: 18px 20px; border-radius: 14px; color: #fff; background: radial-gradient(circle at 12% 20%, #ffffff22 0 2px, transparent 3px), radial-gradient(circle at 70% 70%, #ffffff22 0 2px, transparent 3px), linear-gradient(120deg, #7a0f17, #0d4d2b); background-size: 60px 60px, 80px 80px, auto; }
+      .sai-ny-hero .big { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; margin-top: 2px; }
       .sai-pill svg { transition: transform .35s; }
       .sai-pill:hover svg { transform: rotate(60deg); }
       .sai-kind { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--spice-button, #1ed760); }
@@ -140,7 +143,7 @@ export function GlobalStyles() {
   );
 }
 
-type IconName = "copy" | "globe" | "split" | "funnel" | "compass" | "stop" | "play" | "pause" | "settings" | "back" | "check" | "cross" | "send" | "spark" | "plus" | "chevron" | "lock" | "music" | "heart" | "palette";
+type IconName = "copy" | "globe" | "split" | "funnel" | "compass" | "stop" | "play" | "pause" | "settings" | "back" | "check" | "cross" | "send" | "spark" | "plus" | "chevron" | "lock" | "music" | "heart" | "palette" | "snow";
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -169,6 +172,7 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
     case "pause": body = <g fill="currentColor"><rect x="6.500" y="5" width="4" height="14" rx="1" /><rect x="13.500" y="5" width="4" height="14" rx="1" /></g>; break;
     case "heart": body = <path d="M12 20s-7.500-4.700-7.500-10.200A4.300 4.300 0 0 1 12 7.300a4.300 4.300 0 0 1 7.500 2.500C19.500 15.300 12 20 12 20z" {...stroke} />; break;
     case "palette": body = <g {...stroke}><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.300 0 2-.900 2-1.900 0-1.300-1-1.600-1-2.600 0-.900.700-1.500 1.600-1.500h2.200a3.700 3.700 0 0 0 3.700-3.700C20.500 6.700 16.700 3.500 12 3.500z" /><circle cx="8" cy="11" r="1" /><circle cx="11" cy="7.500" r="1" /><circle cx="15.500" cy="8.500" r="1" /></g>; break;
+    case "snow": body = <g {...stroke} strokeWidth={1.8}><path d="M12 3v18M4.200 7.500l15.600 9M4.200 16.500l15.600-9" /><path d="M9.500 4.500L12 6.500l2.500-2M9.500 19.500L12 17.500l2.500 2M4.500 10.300l3-.3-1.200-2.800M19.500 13.700l-3 .3 1.200 2.800M4.500 13.700l3 .3-1.200 2.800M19.500 10.300l-3-.3 1.200-2.800" /></g>; break;
     case "plus": body = <path d="M12 5v14M5 12h14" {...stroke} />; break;
     case "chevron": body = <path d="M9 6l6 6-6 6" {...stroke} />; break;
     case "lock": body = <g {...stroke} strokeWidth={1.8}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></g>; break;
