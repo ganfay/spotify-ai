@@ -8,7 +8,7 @@ import { BackLink, css, hooks } from "./ui";
 
 declare const Spicetify: any;
 
-interface Hooks { apply: typeof applyFestive; fireworks: () => void; sleigh: () => void }
+interface Hooks { apply: typeof applyFestive; fireworks: () => void; sleigh: () => void; gift?: () => void }
 // The startup extension's own copy when it is there: only it can switch off what it switched on.
 const live = (): Hooks | undefined => (window as unknown as { __spotifyAiFestive?: Hooks }).__spotifyAiFestive;
 
@@ -34,7 +34,7 @@ export function NewYearView({ onBack }: { onBack: () => void }) {
   };
   const set = (patch: Partial<Festive>) => festive && save({ ...festive, ...patch });
   const left = untilNewYear(now);
-  const option = (key: "lights" | "hats" | "sleigh" | "countdown") => (
+  const option = (key: "lights" | "hats" | "sleigh" | "countdown" | "tree" | "gifts") => (
     <label style={row}>
       <input type="checkbox" style={box} checked={!!festive?.[key]} onChange={() => set({ [key]: !festive?.[key] })} />
       <span>{t(`ny.${key}` as Key)}</span>
@@ -74,11 +74,14 @@ export function NewYearView({ onBack }: { onBack: () => void }) {
           {option("lights")}
           {option("hats")}
           {option("sleigh")}
+          {option("tree")}
+          {option("gifts")}
           {option("countdown")}
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
             <button style={css.primary} onClick={() => live()?.fireworks()} disabled={!live()}>🎆 {t("ny.fireworks")}</button>
             <button style={css.secondary} onClick={() => live()?.sleigh()} disabled={!live() || !festive.sleigh}>🛷 {t("ny.sleighNow")}</button>
+            <button style={css.secondary} onClick={() => live()?.gift?.()} disabled={!live()?.gift}>🎁 {t("ny.giftNow")}</button>
           </div>
         </div>
       )}

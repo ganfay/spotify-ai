@@ -4,6 +4,8 @@
 // Everything is drawn over Spotify and lets every click through (pointer-events: none).
 // No imports from the app: this file ends up in the code that runs at every start.
 
+import { garland, giftSvg, HAT_SVG, PREDICTIONS, SLEIGH_SVG, SNOWMAN_SVG, treeSvg } from "./festive-art";
+
 export const FESTIVE_KEY = "spotify-ai:festive";
 const FIRED_KEY = "spotify-ai:festive:fired";
 
@@ -18,9 +20,13 @@ export interface Festive {
   sleigh: boolean;
   /** Days until New Year in the top bar; fireworks at midnight. */
   countdown: boolean;
+  /** A Christmas tree by the library and a snowman by the player. */
+  tree: boolean;
+  /** Gifts fall on parachutes now and then; each holds a prediction. */
+  gifts: boolean;
 }
 
-export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, hats: true, sleigh: true, countdown: true };
+export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, hats: true, sleigh: true, countdown: true, tree: true, gifts: true };
 
 export function loadFestive(): Festive | null {
   try {
@@ -33,6 +39,8 @@ export function loadFestive(): Festive | null {
       hats: f.hats !== false,
       sleigh: f.sleigh !== false,
       countdown: f.countdown !== false,
+      tree: f.tree !== false,
+      gifts: f.gifts !== false,
     };
   } catch {
     return null;
@@ -186,6 +194,21 @@ class Sky {
     if (this.flakes.length > this.wanted) this.flakes.length = Math.floor(this.wanted);
     while (this.flakes.length < this.wanted) this.flakes.push(this.flake(true));
     if (!this.wanted) this.drift.fill(0);
+  }
+
+  /** Golden dust behind the sleigh. */
+  dust(x: number, y: number) {
+    for (let i = 0; i < 2; i++) {
+      this.sparks.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8, vx: -Math.random() * 0.6, vy: Math.random() * 0.6, life: 0.9, color: Math.random() < 0.3 ? "#ffffff" : "#ffd96b", rocket: false });
+    }
+  }
+
+  /** A burst of coloured confetti (an opened gift). */
+  confetti(x: number, y: number) {
+    for (let i = 0; i < 60; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 2 + Math.random() * 5;
+      this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: COLORS[i % COLORS.length]!, rocket: false });
+    }
   }
 
   fireworks(seconds: number) {
@@ -367,46 +390,50 @@ function sprite(r: number): HTMLCanvasElement {
 
 // ---- Styles: garland, hats, sleigh, chip, banner ----
 
-const HAT =
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 56"><path d="M8 44C14 22 26 6 44 6c9 0 14 6 15 14l-6 2c-2-5-5-7-9-7-10 0-16 14-18 29z" fill="#d42a2a"/>` +
-      `<path d="M30 44c2-15 8-29 18-29 4 0 7 2 9 7" fill="none" stroke="#a51d1d" stroke-width="2"/>` +
-      `<rect x="2" y="40" width="44" height="12" rx="6" fill="#f4f4f4"/><circle cx="57" cy="24" r="7" fill="#f4f4f4"/></svg>`,
-  );
+const HAT = "data:image/svg+xml," + encodeURIComponent(HAT_SVG);
+const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
 const STYLE = `
-#sai-festive-lights{position:fixed;left:0;right:0;top:0;height:30px;pointer-events:none;z-index:2147483001;overflow:hidden}
-#sai-festive-lights svg{position:absolute;inset:0;width:100%;height:30px}
-#sai-festive-lights i{position:absolute;width:9px;height:13px;border-radius:50% 50% 45% 45%;transform:translate(-50%,0) rotate(var(--r));animation:sai-blink 2.4s infinite both;animation-delay:var(--d)}
-#sai-festive-lights i::before{content:"";position:absolute;left:2px;top:-3px;width:5px;height:4px;background:#3a3a3a;border-radius:1px}
-@keyframes sai-blink{0%,100%{opacity:1;box-shadow:0 0 10px 3px var(--c)}50%{opacity:.35;box-shadow:0 0 2px 0 var(--c)}}
+#sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:60px;pointer-events:none;z-index:2147483001}
+#sai-festive-lights img{position:absolute;left:0;top:0;filter:drop-shadow(0 2px 2px #0007)}
+#sai-festive-lights i{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:radial-gradient(circle,var(--c) 0,color-mix(in srgb,var(--c) 45%,transparent) 30%,transparent 70%);mix-blend-mode:screen;animation:sai-blink 2.4s ease-in-out infinite both;animation-delay:var(--d)}
+@keyframes sai-blink{0%,100%{opacity:.95}50%{opacity:.15}}
 .sai-festive-hat{position:fixed;pointer-events:none;z-index:2147483001;background:url("${HAT}") no-repeat center/contain;transition:opacity .2s}
 #sai-festive-chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;margin:0 8px;border-radius:16px;white-space:nowrap;font:700 13px/1 var(--encore-body-font-stack,system-ui,sans-serif);color:#fff;background:linear-gradient(90deg,#b3121288,#0f7a3a88);border:1px solid #ffffff2a;font-variant-numeric:tabular-nums;cursor:default;flex:none;-webkit-app-region:no-drag}
-#sai-festive-sleigh{position:fixed;top:70px;left:0;z-index:2147483002;pointer-events:none;font-size:34px;white-space:nowrap;filter:drop-shadow(0 3px 6px #0008);animation:sai-sleigh 14s linear forwards}
-@keyframes sai-sleigh{0%{transform:translate(-420px,0)}25%{transform:translate(18vw,-28px)}50%{transform:translate(45vw,12px)}75%{transform:translate(72vw,-20px)}100%{transform:translate(calc(100vw + 40px),6px)}}
+#sai-festive-sleigh{position:fixed;left:0;top:0;width:290px;height:94px;z-index:2147483002;pointer-events:none;background:no-repeat center/contain;filter:drop-shadow(0 6px 8px #0009);will-change:transform}
+.sai-festive-deco{position:fixed;pointer-events:none;z-index:2147483000;background:no-repeat bottom center/contain;filter:drop-shadow(0 4px 6px #0008)}
+.sai-festive-gift{position:fixed;left:0;top:0;width:64px;height:90px;z-index:2147483002;cursor:pointer;will-change:transform;filter:drop-shadow(0 4px 6px #0009)}
+.sai-festive-gift svg{width:100%;height:100%;overflow:visible}
+.sai-festive-gift .lid{transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
+.sai-festive-gift.open .lid{transform:translate(0,-26px) rotate(-25deg);transform-origin:40px 70px}
+.sai-festive-gift.open .chute{opacity:0;transition:opacity .3s}
+.sai-festive-gift.landed{animation:sai-wiggle 1.6s ease-in-out infinite}
+@keyframes sai-wiggle{0%,80%,100%{rotate:0deg}85%{rotate:-8deg}90%{rotate:8deg}95%{rotate:-4deg}}
+.sai-festive-note{position:fixed;z-index:2147483003;max-width:260px;padding:12px 14px;border-radius:12px;background:#fffdf5;color:#3a2414;font:700 14px/1.4 var(--encore-body-font-stack,system-ui,sans-serif);box-shadow:0 10px 30px #000a;border-top:4px solid #d81f26;pointer-events:none;animation:sai-pop .4s cubic-bezier(.2,1.6,.4,1) both}
 #sai-festive-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483003;pointer-events:none;text-align:center;font:900 64px/1.1 var(--encore-title-font-stack,system-ui,sans-serif);color:#fff;text-shadow:0 0 18px #ffd84d,0 4px 18px #000c;animation:sai-pop .6s cubic-bezier(.2,1.6,.4,1) both}
 #sai-festive-banner small{display:block;font-size:22px;font-weight:700;margin-top:10px;opacity:.9}
 @keyframes sai-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
-@media (prefers-reduced-motion: reduce){#sai-festive-lights i{animation:none}}
+@media (prefers-reduced-motion: reduce){#sai-festive-lights i,.sai-festive-gift.landed{animation:none}}
 `;
 
 function lights(): () => void {
   const root = document.createElement("div");
   root.id = "sai-festive-lights";
-  const colors = ["#ff3b3b", "#ffd23b", "#3bff7a", "#3bb8ff", "#ff7af2"];
+  let width = 0;
   const draw = () => {
-    const gap = 54;
-    const n = Math.ceil(innerWidth / gap) + 1;
-    let wire = "M0 4";
-    let bulbs = "";
-    for (let i = 0; i < n; i++) {
-      const x0 = i * gap, x1 = x0 + gap;
-      wire += ` Q${x0 + gap / 2} 22 ${x1} 4`;
-      const c = colors[i % colors.length]!;
-      bulbs += `<i style="left:${x0 + gap / 2}px;top:13px;background:${c};--c:${c};--d:${-((i * 0.37) % 2.4).toFixed(2)}s;--r:${i % 2 ? 8 : -8}deg"></i>`;
-    }
-    root.innerHTML = `<svg preserveAspectRatio="none" viewBox="0 0 ${n * gap} 30" style="width:${n * gap}px"><path d="${wire}" fill="none" stroke="#2c3b2c" stroke-width="2"/></svg>${bulbs}`;
+    if (innerWidth === width) return;
+    width = innerWidth;
+    const plan = garland(width);
+    const img = document.createElement("img");
+    img.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
+    img.alt = "";
+    root.replaceChildren(img);
+    // Glows over the bulbs, in their own layer so nothing cuts them off.
+    plan.bulbs.forEach((b, i) => {
+      const glow = document.createElement("i");
+      glow.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;--c:${b.color};--d:${-((i * 0.37) % 2.4).toFixed(2)}s`;
+      root.appendChild(glow);
+    });
   };
   draw();
   addEventListener("resize", draw, { passive: true });
@@ -416,8 +443,8 @@ function lights(): () => void {
 
 /** Where the hats sit: [selectors tried in turn, size relative to the element, offset left/up, tilt]. */
 const HATS: [string[], number, number, number, number][] = [
-  [['[data-testid="user-widget-link"]', ".main-userWidget-box"], 0.78, -0.18, -0.2, -22],
-  [[".main-nowPlayingWidget-coverArt", '[data-testid="now-playing-widget"] img'], 0.62, -0.2, -0.3, -20],
+  [['[data-testid="user-widget-link"]', ".main-userWidget-box"], 0.9, -0.22, -0.28, -18],
+  [[".main-nowPlayingWidget-coverArt", '[data-testid="now-playing-widget"] img'], 0.7, -0.24, -0.34, -16],
 ];
 
 /** Santa hats as small pictures laid over Spotify's own avatar and cover (no clipping by its boxes). */
@@ -438,7 +465,7 @@ function hats(): () => void {
       const w = r.width * size;
       // Never above the window's edge.
       const top = Math.max(0, r.top + r.height * up - w * 0.2);
-      Object.assign(el.style, { opacity: "1", width: `${w}px`, height: `${w * 0.875}px`, left: `${r.left + r.width * left}px`, top: `${top}px`, transform: `rotate(${tilt}deg)` });
+      Object.assign(el.style, { opacity: "1", width: `${w}px`, height: `${w * 0.9}px`, left: `${r.left + r.width * left}px`, top: `${top}px`, transform: `rotate(${tilt}deg)` });
     });
   };
   place();
@@ -447,20 +474,132 @@ function hats(): () => void {
   return () => { clearInterval(timer); removeEventListener("resize", place); for (const el of els) el.remove(); };
 }
 
-function sleigh(): () => void {
-  let el: HTMLElement | null = null;
-  const fly = () => {
-    if (document.hidden) return;
-    el?.remove();
-    el = document.createElement("div");
-    el.id = "sai-festive-sleigh";
-    el.textContent = "🎅🛷 🦌🦌🦌";
-    el.addEventListener("animationend", () => { el?.remove(); el = null; });
-    document.body.appendChild(el);
+/** One flight of the sleigh across the window, with golden dust behind it. */
+function flySleigh(sky: () => Sky, seconds: number): () => void {
+  const el = document.createElement("div");
+  el.id = "sai-festive-sleigh";
+  el.style.backgroundImage = svgUrl(SLEIGH_SVG);
+  document.body.appendChild(el);
+  const start = performance.now();
+  const high = 70 + Math.random() * 60;
+  let frame = 0;
+  const move = (now: number) => {
+    const p = (now - start) / (seconds * 1000);
+    if (p >= 1) { el.remove(); return; }
+    const x = -320 + (innerWidth + 640) * p;
+    const y = high + Math.sin(p * Math.PI * 2) * 26 - p * 20;
+    const tilt = Math.cos(p * Math.PI * 2) * -4;
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+    // Dust from under the sleigh's runners.
+    if (!reduced()) sky().dust(x + 12, y + 80);
+    frame = requestAnimationFrame(move);
   };
+  frame = requestAnimationFrame(move);
+  return () => { cancelAnimationFrame(frame); el.remove(); };
+}
+
+function sleigh(sky: () => Sky): () => void {
+  let stopFlight = () => {};
   // First flight half a minute after start, then every 4–9 minutes.
-  let timer = setTimeout(function next() { fly(); timer = setTimeout(next, 240_000 + Math.random() * 300_000); }, 30_000);
-  return () => { clearTimeout(timer); el?.remove(); };
+  let timer = setTimeout(function next() {
+    if (!document.hidden) { stopFlight(); stopFlight = flySleigh(sky, 13); }
+    timer = setTimeout(next, 240_000 + Math.random() * 300_000);
+  }, 30_000);
+  return () => { clearTimeout(timer); stopFlight(); };
+}
+
+/** A Christmas tree at the bottom of the library and a waving snowman by the player, both standing on the player bar. */
+function decor(): () => void {
+  const tree = document.createElement("div");
+  tree.className = "sai-festive-deco";
+  tree.style.backgroundImage = svgUrl(treeSvg());
+  const snowman = document.createElement("div");
+  snowman.className = "sai-festive-deco";
+  snowman.style.backgroundImage = svgUrl(SNOWMAN_SVG);
+  document.body.append(tree, snowman);
+  const place = () => {
+    const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
+    const nav = document.querySelector(".Root__nav-bar")?.getBoundingClientRect();
+    const show = !!bar && bar.height > 0;
+    tree.style.display = snowman.style.display = show ? "" : "none";
+    if (!show) return;
+    const right = nav && nav.width > 150 ? nav.right : bar.left + 300;
+    Object.assign(tree.style, { width: "84px", height: "107px", left: `${right - 98}px`, top: `${bar.top - 108}px` });
+    Object.assign(snowman.style, { width: "54px", height: "70px", left: `${bar.right - 74}px`, top: `${bar.top - 68}px` });
+  };
+  place();
+  const timer = setInterval(place, 1000);
+  addEventListener("resize", place, { passive: true });
+  return () => { clearInterval(timer); removeEventListener("resize", place); tree.remove(); snowman.remove(); };
+}
+
+const GIFT_COLORS: [string, string][] = [["#d81f26", "#f2c14e"], ["#2d7fd8", "#ffffff"], ["#2fa64d", "#ff4b4b"], ["#8b3fd9", "#f2c14e"]];
+
+/** One gift on a parachute: it floats down, waits on the player bar and opens with a prediction when clicked. */
+function dropGift(sky: () => Sky): () => void {
+  const [box, ribbon] = GIFT_COLORS[Math.floor(Math.random() * GIFT_COLORS.length)]!;
+  const el = document.createElement("div");
+  el.className = "sai-festive-gift";
+  el.title = "🎁";
+  el.innerHTML = giftSvg(box, ribbon);
+  document.body.appendChild(el);
+  const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
+  const floor = (bar && bar.height > 0 ? bar.top : innerHeight) - 86;
+  const x0 = innerWidth * (0.3 + Math.random() * 0.45);
+  const start = performance.now();
+  const seconds = 9;
+  let frame = 0, done = false, note: HTMLElement | null = null, x = x0, y = -100;
+  const timers: ReturnType<typeof setTimeout>[] = [];
+  const fall = (now: number) => {
+    const p = Math.min(1, (now - start) / (seconds * 1000));
+    x = x0 + Math.sin(p * Math.PI * 3) * 40;
+    y = -100 + (floor + 100) * p;
+    el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${(Math.cos(p * Math.PI * 3) * 8).toFixed(1)}deg)`;
+    if (p < 1) frame = requestAnimationFrame(fall);
+    else {
+      el.classList.add("landed");
+      (el.querySelector(".chute") as SVGElement | null)?.style.setProperty("opacity", "0");
+      // Nobody opened it: it leaves after half a minute.
+      timers.push(setTimeout(stop, 30_000));
+    }
+  };
+  const stop = () => {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(frame);
+    timers.forEach(clearTimeout);
+    el.remove();
+    note?.remove();
+  };
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (el.classList.contains("open")) return;
+    el.classList.remove("landed");
+    el.classList.add("open");
+    cancelAnimationFrame(frame);
+    const r = el.getBoundingClientRect();
+    sky().confetti(r.left + r.width / 2, r.top + r.height * 0.65);
+    const list = PREDICTIONS[language()] ?? PREDICTIONS.en!;
+    note = document.createElement("div");
+    note.className = "sai-festive-note";
+    note.textContent = `🎁 ${list[Math.floor(Math.random() * list.length)]}`;
+    document.body.appendChild(note);
+    note.style.left = `${Math.max(8, Math.min(innerWidth - 276, r.left + r.width / 2 - 130))}px`;
+    note.style.top = `${Math.max(8, r.top - note.offsetHeight - 12)}px`;
+    timers.push(setTimeout(stop, 7000));
+  });
+  frame = requestAnimationFrame(fall);
+  return stop;
+}
+
+function gifts(sky: () => Sky): () => void {
+  let stopGift = () => {};
+  // The first gift two minutes after start, then every 5–9 minutes.
+  let timer = setTimeout(function next() {
+    if (!document.hidden) { stopGift(); stopGift = dropGift(sky); }
+    timer = setTimeout(next, 300_000 + Math.random() * 240_000);
+  }, 120_000);
+  return () => { clearTimeout(timer); stopGift(); };
 }
 
 function banner(big: string, small: string, ms: number): void {
@@ -543,7 +682,9 @@ export function applyFestive(f: Festive | null): void {
   if (f.snow > 0) sky().setLevel(f.snow);
   if (f.lights) state.stops.push(lights());
   if (f.hats) state.stops.push(hats());
-  if (f.sleigh) state.stops.push(sleigh());
+  if (f.sleigh) state.stops.push(sleigh(sky));
+  if (f.tree) state.stops.push(decor());
+  if (f.gifts) state.stops.push(gifts(sky));
   if (f.countdown) state.stops.push(countdown(sky));
 }
 
@@ -555,13 +696,17 @@ export function previewFireworks(): void {
   celebrate(untilNewYear(new Date()).year, sky, language(), true);
 }
 
-/** For the app's preview of the sleigh. */
+/** For the app's "Call the sleigh" button. */
 export function previewSleigh(): void {
-  if (!current) return;
-  const el = document.createElement("div");
-  el.id = "sai-festive-sleigh";
-  el.textContent = "🎅🛷 🦌🦌🦌";
-  el.style.animationDuration = "7s";
-  el.addEventListener("animationend", () => el.remove());
-  document.body.appendChild(el);
+  const state = current;
+  if (!state) return;
+  const stop = flySleigh(() => (state.sky ??= new Sky(0)), 8);
+  state.stops.push(stop);
+}
+
+/** For the app's "Drop a gift" button. */
+export function previewGift(): void {
+  const state = current;
+  if (!state) return;
+  state.stops.push(dropGift(() => (state.sky ??= new Sky(0))));
 }
