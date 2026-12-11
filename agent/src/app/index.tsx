@@ -83,7 +83,7 @@ function Duplicates({ playlist, onBack }: { playlist: Playlist; onBack: () => vo
   const removeHere = () =>
     run(t("act.removing"), async () => {
       const entries: EntryRef[] = tracks!.filter((x) => picked.has(x.uid)).map(({ uri, uid }) => ({ uri, uid }));
-      const snapshot = await takeSnapshot(playlist.uri, playlist.name, `Remove ${entries.length} duplicates`);
+      const snapshot = await takeSnapshot(playlist.uri, playlist.name, t("dup.reason", { n: entries.length }));
       await spotify.removeEntries(playlist.uri, entries);
       return { type: "removed", snapshot, removed: entries.length };
     }, true);

@@ -45,6 +45,7 @@ const en = {
   "dup.exact": "Same track twice",
   "dup.version": "Different versions of one song",
   "dup.copyName": "{name} (no duplicates)",
+  "dup.reason": "Remove duplicates ({n})",
 
   "act.cleanCopy": "Create a cleaned copy ({n} left out)",
   "act.removeHere": "Remove from this playlist…",
@@ -338,6 +339,7 @@ const uk: Dict = {
   "dup.exact": "Той самий трек двічі",
   "dup.version": "Різні версії однієї пісні",
   "dup.copyName": "{name} (без дублікатів)",
+  "dup.reason": "Прибрати дублікати ({n})",
 
   "act.cleanCopy": "Створити очищену копію (без {n})",
   "act.removeHere": "Прибрати з цього плейлиста…",
@@ -626,6 +628,7 @@ const ru: Dict = {
   "dup.exact": "Один и тот же трек дважды",
   "dup.version": "Разные версии одной песни",
   "dup.copyName": "{name} (без дубликатов)",
+  "dup.reason": "Убрать дубликаты ({n})",
 
   "act.cleanCopy": "Создать очищенную копию (без {n})",
   "act.removeHere": "Убрать из этого плейлиста…",
@@ -914,6 +917,7 @@ const de: Dict = {
   "dup.exact": "Derselbe Titel doppelt",
   "dup.version": "Verschiedene Versionen eines Songs",
   "dup.copyName": "{name} (ohne Duplikate)",
+  "dup.reason": "Duplikate entfernen ({n})",
 
   "act.cleanCopy": "Bereinigte Kopie erstellen ({n} ausgelassen)",
   "act.removeHere": "Aus dieser Playlist entfernen…",
