@@ -22,7 +22,7 @@ export interface Festive {
   frost: boolean;
   /** The lights glow and the hats hop to the beat of the music. */
   pulse: boolean;
-  /** Santa hats with a floppy top on the avatar and the open playlist's cover. */
+  /** Santa hats with a floppy top on the avatar and the playing track's cover in the player bar. */
   hats: boolean;
   /** Santa's sleigh, rarely. */
   sleigh: boolean;

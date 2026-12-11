@@ -1,4 +1,4 @@
-// Santa hats with a soft, floppy top: on the user's avatar and on the open playlist's cover.
+// Santa hats with a soft, floppy top: on the user's avatar and on the playing track's cover in the player bar.
 // The top of the hat is a short chain of points (Verlet physics): every point is pulled back
 // to its place in the hat's shape and keeps its distance to the next one, so the tip swings,
 // overshoots and settles. It moves when the cover moves (scrolling), when the mouse brushes
@@ -145,17 +145,14 @@ const SPOTS: Spot[] = [
     mirror: true,
   },
   {
-    // Only on a playlist's (or album's) own page, where the big cover is.
-    find: () => /^\/(playlist|album)\//.test(spicetify()?.Platform?.History?.location?.pathname ?? "") ? document.querySelector(".main-entityHeader-imageContainer") : null,
-    // Pulled onto the top-left corner, as if someone hung it there: the brim runs across the
-    // corner and the hat leans out over it.
-    place: (r) => ({ size: r.width * 0.46, x: r.left + r.width * 0.16, y: r.top + r.width * 0.16, tilt: -42 }),
+    // The cover of the playing track in the player bar (bottom left), hung on its top-left
+    // corner: the brim runs across the corner and the hat leans out over it.
+    find: () => document.querySelector(".main-nowPlayingWidget-coverArt") ?? document.querySelector('[data-testid="now-playing-widget"] img'),
+    place: (r) => ({ size: r.width * 0.72, x: r.left + r.width * 0.16, y: r.top + r.width * 0.16, tilt: -38 }),
     mirror: false,
-    clip: () => document.querySelector(".Root__main-view"),
   },
 ];
 
-const spicetify = () => (window as unknown as { Spicetify?: any }).Spicetify;
 const reduced = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 class Hat {
