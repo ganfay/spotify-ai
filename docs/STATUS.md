@@ -192,6 +192,14 @@ Lights and snow redone (2026-12-11, evening), after the owner called the dot lig
 
 Third pass the same evening, after the owner's next look: the gaps between bulbs were too big, there was no greenery and it all looked too even and still. Now a fir garland (needles in five greens, lighter on top, a dusting of snow) on the wire, swags of uneven length and depth, bulbs every 9–26 px with their own size, lead and tilt; each bulb is a damped pendulum that swings when the mouse brushes along the top, when a breath of wind runs along the garland, and a little on strong beats (the loop sleeps when still). **Hoarfrost** is back as its own switch (`frost`, on by default): the glass really freezes: a blur of what is behind it, milky and less colourful, through a soft mask shaped like ice dendrites (branches at 60°, three levels, the odd fork) growing in from the edges of the glass panels, heaviest in the bottom corners like on a real window; the crystal lines themselves only faint on top (bright white lines were harsh on the eyes, the owner said), a few twinkling glints; drawn once per panel size (about 0.1 s), nothing per frame. The Santa hat on the playlist cover now hangs on its top-left corner instead of sitting on the top edge.
 
+## Updates inside Spotify (2026-12-11)
+
+`agent/src/core/update.ts`, decision 35. Version 0.3.0 is the first with it; whoever has 0.2.x runs the installer once more, after that releases arrive on their own.
+
+**How the owner releases:** raise `version` in `agent/package.json` → `cd agent && npm run release` (builds `agent/release/` and signs `update.json` with `~/.config/spotify-ai/update-signing-key.pem`; refuses without the key) → commit and push to `main` → `gh release create v<version> --title ... --notes ...` (the notes are what users see under "What's new"). Tag and `version` must be the same number. **Back up the key file**: without it no new release can be signed, and a new key reaches people only through the installer.
+
+Checked live on Linux with GitHub's answers replaced by the signed 0.3.0 files: a build calling itself 0.2.9 found the release, checked signature and hashes, kept it in IndexedDB, showed "Update ready · v0.3.0" next to the bell with the release notes; "Restart now" reloaded into 0.3.0 (downloaded startup code, stylesheet swapped, New Year mode on, the app page opens). A release with a different installer hash showed the amber "Update" chip with Windows / macOS / Linux commands and downloaded nothing. Tests: version order, SHA-256, signature (tampered, foreign key, wrong shape, garbage all refused). Not yet seen: a real release end to end (the first will be v0.3.0 itself, then v0.3.1 to see it arrive), Windows and macOS.
+
 ## Waiting on the owner
 
 - A run of the Windows installer on his own machine (dual boot) and of the macOS one by his friend, with a look at the interface and the ads.

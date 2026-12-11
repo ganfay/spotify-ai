@@ -1,12 +1,15 @@
 // The only code of this project that runs every time Spotify starts (besides the
 // ad blocker). It must cost nothing when no look is saved: one read of local
-// storage for the look, one for New Year mode and two for the first-start hint, then it is done. Decision 30.
+// storage for the look, one for New Year mode, two for the first-start hint and one for a
+// downloaded update; the release check waits 20 s and runs at most once an hour. Decisions 30, 35.
 
 import { applyAppearance, loadAppearance } from "./appearance";
 import { applyFestive, loadFestive, previewGift, previewSleigh } from "./festive";
 import { firstStartHint } from "./hint";
+import { boot, startUpdater } from "./update";
 
-(() => {
+// A newer version downloaded from a release runs instead of this one (src/core/update.ts).
+boot(() => {
   const look = loadAppearance();
   if (look) applyAppearance(look);
   // The Appearance page uses this for a live preview.
@@ -22,4 +25,8 @@ import { firstStartHint } from "./hint";
   }
   // On the first start only: point at the AI Playlists button.
   firstStartHint();
-})();
+  // Now and then: is there a new release?
+  const updater = () => { try { startUpdater(); } catch (e) { console.warn("[spotify-ai] updater:", e); } };
+  if (document.head) updater();
+  else addEventListener("DOMContentLoaded", updater, { once: true });
+});

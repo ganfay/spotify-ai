@@ -132,6 +132,10 @@ On Windows and macOS Spotify can only be downloaded in its current version, and 
 
 The installer's questions and errors are shown in English, Ukrainian, Russian or German, following the language of your system.
 
+## Updates
+
+After installing once, new versions come by themselves: Spotify checks for a new release now and then, downloads it, checks the owner's signature, and shows **Update ready** next to the bell. Click it and press **Restart now**, or just open Spotify next time. When a release also changes how Spotify is patched (pinned Spotify or Spicetify versions), the chip says **Update** instead and shows the installer command for your system: run it once, your settings stay.
+
 ## What installing changes on your computer
 
 Read this before you install:
