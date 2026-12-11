@@ -147,7 +147,9 @@ const SPOTS: Spot[] = [
   {
     // Only on a playlist's (or album's) own page, where the big cover is.
     find: () => /^\/(playlist|album)\//.test(spicetify()?.Platform?.History?.location?.pathname ?? "") ? document.querySelector(".main-entityHeader-imageContainer") : null,
-    place: (r) => ({ size: r.width * 0.5, x: r.left + r.width * 0.3, y: r.top + r.width * 0.14, tilt: -18 }),
+    // Pulled onto the top-left corner, as if someone hung it there: the brim runs across the
+    // corner and the hat leans out over it.
+    place: (r) => ({ size: r.width * 0.46, x: r.left + r.width * 0.16, y: r.top + r.width * 0.16, tilt: -42 }),
     mirror: false,
     clip: () => document.querySelector(".Root__main-view"),
   },

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { warmLights } from "../src/core/festive-art";
 import { hatPath, restChain, stepChain } from "../src/core/festive-hat";
-import { beatsOf, chipText, chipTitle, giftFall, nextBeat, sleighAllowed, untilNewYear } from "../src/core/festive";
+import { beatsOf, chipText, chipTitle, giftFall, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
 
 test("time until New Year", () => {
   const left = untilNewYear(new Date(2026, 11, 11, 20, 30, 15));
@@ -65,14 +65,24 @@ test("the sleigh flies at most twice a day", () => {
   assert.equal(sleighAllowed(day, store), true);
 });
 
-test("lights: separate bulbs, uneven, the same for the same width", () => {
+test("lights: a fir garland on a wire, bulbs close and uneven, the same for the same width", () => {
   const plan = warmLights(1280);
-  assert.ok(plan.bulbs.length >= 1280 / 50 && plan.bulbs.length <= 1280 / 28);
-  assert.ok(plan.bulbs.every((b) => b.y > 0 && b.y < 24));
-  assert.doesNotMatch(plan.svg, /<path/); // no wire
-  const gaps = plan.bulbs.slice(1).map((b, i) => Math.round(b.x - plan.bulbs[i]!.x));
-  assert.ok(new Set(gaps).size > 5, "the gaps differ");
+  assert.ok(plan.bulbs.length >= 1280 / 26 && plan.bulbs.length <= 1280 / 10, `${plan.bulbs.length} bulbs`);
+  assert.ok(plan.bulbs.every((b) => b.y > 0 && b.y < 22 && b.gy > b.y));
+  assert.match(plan.svg, /stroke="#1c3523"/); // needles
+  const gaps = plan.bulbs.slice(1).map((b, i) => Math.round(b.x - plan.bulbs[i]!.x)).filter((g) => g > 0);
+  assert.ok(Math.max(...gaps) <= 40, "no big holes");
+  assert.ok(new Set(gaps).size > 8, "the gaps differ");
   assert.equal(warmLights(1280).svg, plan.svg);
+});
+
+test("lights: a kicked bulb swings past rest, back, and settles", () => {
+  const b = [{ angle: 0, speed: 40 }];
+  let max = 0, min = 0;
+  for (let i = 0; i < 60; i++) { swingStep(b, 1 / 60); max = Math.max(max, b[0]!.angle); min = Math.min(min, b[0]!.angle); }
+  assert.ok(max > 3 && min < -0.5, `swings ${min}…${max}`);
+  for (let i = 0; i < 600; i++) swingStep(b, 1 / 60);
+  assert.ok(Math.abs(b[0]!.angle) < 0.05 && swingStep(b, 1 / 60) < 0.05);
 });
 
 test("hat physics: still at rest, swings after a jolt and settles", () => {

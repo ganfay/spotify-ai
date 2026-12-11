@@ -75,12 +75,7 @@ export function giftSvg(box: string, ribbon: string): string {
 }
 
 
-// ---- Warm lights: a thin wire along the top of the window with small warm bulbs ----
-
-/** A point on the swag from (x0, y0) to (x1, y0) that sags by `sag` in the middle; t in 0…1. */
-function swag(x0: number, x1: number, y0: number, sag: number, t: number): [number, number] {
-  return [x0 + (x1 - x0) * t, y0 + 4 * sag * t * (1 - t)];
-}
+// ---- Warm lights: a fir garland on a dark wire, hung in uneven swags, with small glass bulbs ----
 
 /** Pseudo-random numbers that repeat for the same seed, so the pictures do not change on every resize. */
 function random(seed: number): () => number {
@@ -88,49 +83,138 @@ function random(seed: number): () => number {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
+export interface Bulb {
+  /** Where the bulb hangs from the garland (the pivot it swings around). */
+  x: number;
+  y: number;
+  /** Its resting tilt in degrees, its size and which warm glass it has (index into BULB_GLASS). */
+  tilt: number;
+  scale: number;
+  glass: number;
+  /** Length of its lead below the garland, px. */
+  lead: number;
+  /** Middle of the glass at rest, for the halo and the twinkle. */
+  gx: number;
+  gy: number;
+}
+
 export interface LightsPlan {
-  /** The bulbs. */
+  /** The wire with the fir garland around it (the bulbs are separate, so they can swing). */
   svg: string;
   /** Soft halos around the bulbs and their warm reflection on the top bar (one picture, so it can pulse as a whole). */
   glow: string;
-  /** Where the bulbs are. */
-  bulbs: { x: number; y: number }[];
+  bulbs: Bulb[];
 }
 
-const WARM = ["#ffd9a0", "#ffc879", "#ffe6c4", "#ffb86b", "#ffd08f"];
+/** Glass colours, all warm: [the hot middle, the edge of the glass]. From warm white to amber. */
+const BULB_GLASS: [string, string][] = [
+  ["#fff3d8", "#ffc066"],
+  ["#ffeac0", "#ffad45"],
+  ["#ffe3ab", "#f7992f"],
+  ["#fff0cf", "#ffbb5c"],
+  ["#ffe7b5", "#ffa63d"],
+];
+export const BULB_KINDS = BULB_GLASS.length;
+
+/** One bulb hanging from (11, 0) in a 22 × 24 box: a lead, a socket, a pointed glass, a reflection. */
+export function bulbSvg(glass: number, lead: number): string {
+  const [hot, edge] = BULB_GLASS[glass % BULB_GLASS.length]!;
+  const l = lead.toFixed(1);
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="${(24 + lead).toFixed(1)}" viewBox="-11 0 22 ${(24 + lead).toFixed(1)}">` +
+    `<defs><radialGradient id="b" cx=".45" cy=".4" r=".7"><stop offset="0" stop-color="#fffcf0"/><stop offset=".35" stop-color="${hot}"/><stop offset="1" stop-color="${edge}"/></radialGradient></defs>` +
+    `<path d="M0 0V${l}" stroke="#1d2418" stroke-width="1"/>` +
+    `<g transform="translate(0 ${l})">` +
+    `<rect x="-2.2" y="0" width="4.4" height="4.6" rx="1" fill="#24301f"/><rect x="-2.2" y="1.6" width="4.4" height=".8" fill="#3c4a33"/>` +
+    `<path d="M-2.6 4.4C-4.4 7.2-4.3 10.6-2.4 12.8-1.4 14 -.6 14.8 0 15.4.6 14.8 1.4 14 2.4 12.8 4.3 10.6 4.4 7.2 2.6 4.4Z" fill="url(#b)"/>` +
+    `<path d="M-1.9 6.2C-2.7 7.8-2.6 9.6-1.9 10.8" stroke="#fff" stroke-width=".8" stroke-linecap="round" fill="none" opacity=".45"/>` +
+    `</g></svg>`
+  );
+}
+
+/** Fir greens, dark to light; the light ones are rare tips. */
+const NEEDLES = ["#14281b", "#1c3523", "#24432c", "#2e5236", "#3d6644"];
 
 /**
- * Separate small lights along the top, no wire: they follow a gentle, invisible sag, but
- * every bulb is a little off its place, its own size, warmth and brightness, and the gaps
- * between them differ, so it looks hung by hand rather than drawn with a ruler.
+ * A fir garland along the top: a dark wire in swags of uneven length and depth, wrapped in
+ * fir needles (short strokes in five greens, the lighter ones on top where the light falls),
+ * dusted with a little snow on its upper side. Bulbs hang below it at uneven gaps, each its
+ * own size, lead and tilt.
  */
 export function warmLights(width: number): LightsPlan {
-  const span = 260, sag = 8, top = 5;
   const rnd = random(width);
-  const bulbs: LightsPlan["bulbs"] = [];
-  let lamps = "", halos = "", glints = "";
   const f = (v: number) => v.toFixed(1);
-  for (let x = 6 + rnd() * 10; x < width + 20; x += 30 + rnd() * 16) {
-    const t = (x % span) / span;
-    const [, base] = swag(0, span, top, sag, t);
-    const y = base + (rnd() - 0.5) * 4;
-    const bx = x + (rnd() - 0.5) * 4;
-    const r = 1.5 + rnd() * 0.9;
-    const c = WARM[Math.floor(rnd() * WARM.length)]!;
-    const bright = 0.7 + rnd() * 0.3;
-    bulbs.push({ x: bx, y });
-    lamps += `<circle cx="${f(bx)}" cy="${f(y)}" r="${f(r)}" fill="${c}" opacity="${bright.toFixed(2)}"/><circle cx="${f(bx - r * 0.3)}" cy="${f(y - r * 0.3)}" r="${f(r * 0.35)}" fill="#fff" opacity=".8"/>`;
-    halos += `<circle cx="${f(bx)}" cy="${f(y)}" r="${f(8 + r * 3 * bright)}" fill="url(#h)" opacity="${bright.toFixed(2)}"/>`;
-    // The light falls on the top bar a little below the bulb.
-    glints += `<ellipse cx="${f(bx)}" cy="${f(y + 20 + rnd() * 4)}" rx="${f(20 + rnd() * 10)}" ry="${f(9 + rnd() * 4)}" fill="url(#r)"/>`;
+  const bulbs: Bulb[] = [];
+  const paths = NEEDLES.map(() => "");
+  let wire = "", snow = "", halos = "", glints = "";
+
+  let x0 = -30 - rnd() * 40;
+  while (x0 < width + 20) {
+    const span = 200 + rnd() * 230;
+    const sag = 4 + rnd() * 7;
+    const top = -1 + rnd() * 2;
+    const x1 = x0 + span;
+    const at = (t: number): [number, number] => [x0 + span * t, top + 4 * sag * t * (1 - t)];
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= 40; i++) pts.push(at(i / 40));
+    wire += `<path d="M${pts.map(([x, y]) => `${f(x)} ${f(y)}`).join("L")}"/>`;
+
+    // Needles: every ~1.4 px along the swag a few short strokes, leaning back along the rope.
+    const n = Math.round(span / 1.4);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const [x, y] = at(t);
+      const slope = Math.atan((4 * sag * (1 - 2 * t)) / span);
+      for (let k = 0; k < 3; k++) {
+        // A needle sticks out above or below the rope, to the left or right, then follows the rope's slope.
+        const up = rnd() < 0.5, dir = rnd() < 0.5 ? 1 : -1;
+        const a = 0.45 + rnd() * 0.9, len = 3.5 + rnd() * 4.5;
+        const lx = Math.cos(a) * len * dir, ly = Math.sin(a) * len * (up ? -1 : 1);
+        const vx = lx * Math.cos(slope) - ly * Math.sin(slope), vy = lx * Math.sin(slope) + ly * Math.cos(slope);
+        const sx = x + (rnd() - 0.5) * 2, sy = y + (rnd() - 0.5) * 2.5;
+        // Lighter needles mostly on top, darker underneath.
+        const shade = Math.min(NEEDLES.length - 1, Math.max(0, Math.floor(rnd() * 3.2 + (up ? 1.4 : 0))));
+        paths[shade] += `M${f(sx)} ${f(sy)}l${f(vx)} ${f(vy)}`;
+      }
+      // A little snow lying on top.
+      if (rnd() < 0.09) snow += `<circle cx="${f(x + (rnd() - 0.5) * 3)}" cy="${f(y - 2.5 - rnd() * 1.5)}" r="${f(0.7 + rnd() * 1.1)}"/>`;
+    }
+
+    // Bulbs: uneven gaps along the swag, now and then two close together.
+    let t = (8 + rnd() * 10) / span;
+    while (t < 1 - 6 / span) {
+      const [x, y] = at(t);
+      if (x > -8 && x < width + 8) {
+        const slope = Math.atan((4 * sag * (1 - 2 * t)) / span) * 57.3;
+        const tilt = -slope * 0.5 + (rnd() - 0.5) * 26;
+        const scale = 0.82 + rnd() * 0.36;
+        const lead = 1.5 + rnd() * 3.5;
+        const a = (tilt * Math.PI) / 180, d = (lead + 9.5) * scale;
+        const gx = x - Math.sin(a) * d, gy = y + 2 + Math.cos(a) * d;
+        bulbs.push({ x, y: y + 2, tilt, scale, glass: Math.floor(rnd() * BULB_KINDS), lead, gx, gy });
+        const bright = 0.75 + rnd() * 0.25;
+        halos += `<circle cx="${f(gx)}" cy="${f(gy)}" r="${f(15 + 8 * bright)}" fill="url(#h)" opacity="${bright.toFixed(2)}"/>`;
+        glints += `<ellipse cx="${f(gx)}" cy="${f(gy + 16 + rnd() * 4)}" rx="${f(22 + rnd() * 10)}" ry="${f(9 + rnd() * 4)}" fill="url(#r)"/>`;
+      }
+      t += (rnd() < 0.15 ? 9 + rnd() * 4 : 14 + rnd() * 12) / span;
+    }
+    x0 = x1;
   }
+
   const total = Math.ceil(width + 40);
   const head = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${h}" viewBox="0 0 ${total} ${h}">`;
-  const svg = head(24) + lamps + `</svg>`;
+  const svg =
+    head(40) +
+    `<defs><filter id="d" x="-5%" y="-50%" width="110%" height="200%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.2" flood-color="#000" flood-opacity=".55"/></filter></defs>` +
+    `<g filter="url(#d)">` +
+    `<g fill="none" stroke="#1d2418" stroke-width="1.4" stroke-linecap="round">${wire}</g>` +
+    paths.map((d, i) => `<path d="${d}" stroke="${NEEDLES[i]}" stroke-width="${i < 2 ? 1.25 : 1}" stroke-linecap="round" fill="none"/>`).join("") +
+    `<g fill="#f4f8ff" opacity=".85">${snow}</g>` +
+    `</g></svg>`;
   const glow =
-    head(64) +
-    `<defs><radialGradient id="h"><stop offset="0" stop-color="#ffd59a" stop-opacity=".7"/><stop offset=".35" stop-color="#ffbf73" stop-opacity=".25"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".1"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
+    head(72) +
+    `<defs><radialGradient id="h"><stop offset="0" stop-color="#ffd590" stop-opacity=".9"/><stop offset=".3" stop-color="#ffb35c" stop-opacity=".32"/><stop offset="1" stop-color="#ffaa55" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".13"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
     glints + halos + `</svg>`;
   return { svg, glow, bulbs };
 }

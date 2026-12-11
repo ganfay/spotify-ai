@@ -1,11 +1,12 @@
-// New Year mode: snow with depth, small warm lights that glow to the beat, Santa hats
+// New Year mode: snow with crystals and depth, a warm string of lights that glows to the beat, Santa hats
 // with a floppy top (festive-hat.ts), a rare sleigh, gifts, and a small countdown in the top bar that ends in
 // fireworks at midnight. Part of the startup extension, so it must cost nothing while
 // it is off: one read of local storage. Everything is drawn over Spotify and lets every
 // click through (pointer-events: none), except the gifts.
 // No imports from the app: this file ends up in the code that runs at every start.
 
-import { giftSvg, PREDICTIONS, SLEIGH_SVG, warmLights } from "./festive-art";
+import { bulbSvg, giftSvg, PREDICTIONS, SLEIGH_SVG, warmLights, type Bulb } from "./festive-art";
+import { frost, FROST_STYLE } from "./festive-frost";
 import { HAT_STYLE, hats } from "./festive-hat";
 
 export const FESTIVE_KEY = "spotify-ai:festive";
@@ -15,8 +16,10 @@ const SLEIGH_KEY = "spotify-ai:festive:sleigh";
 export interface Festive {
   /** 0 none, 1 light, 2 normal, 3 blizzard. */
   snow: number;
-  /** Thin warm lights along the top of the window. */
+  /** A fir garland with warm lights along the top of the window. */
   lights: boolean;
+  /** Hoarfrost growing in from the edges of the glass panels. */
+  frost: boolean;
   /** The lights glow and the hats hop to the beat of the music. */
   pulse: boolean;
   /** Santa hats with a floppy top on the avatar and the open playlist's cover. */
@@ -29,7 +32,7 @@ export interface Festive {
   gifts: boolean;
 }
 
-export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, pulse: true, hats: true, sleigh: true, countdown: true, gifts: true };
+export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, frost: true, pulse: true, hats: true, sleigh: true, countdown: true, gifts: true };
 
 export function loadFestive(): Festive | null {
   try {
@@ -37,10 +40,11 @@ export function loadFestive(): Festive | null {
     if (!raw) return null;
     const f = JSON.parse(raw) as Partial<Festive>;
     // Switches that a setting saved by an older version does not have start on;
-    // the ones it has but this version dropped (tree, frost) are left out.
+    // the ones it has but this version dropped (tree) are left out.
     return {
       snow: Math.max(0, Math.min(3, Math.round(Number(f.snow ?? FESTIVE_DEFAULT.snow)) || 0)),
       lights: f.lights !== false,
+      frost: f.frost !== false,
       pulse: f.pulse !== false,
       hats: f.hats !== false,
       sleigh: f.sleigh !== false,
@@ -139,28 +143,26 @@ function waitFor(selector: string, found: (el: HTMLElement) => void): () => void
 // ---- Snow and fireworks: one canvas ----
 
 /**
- * Layers of snow, far to near. Far flakes are small, pale and slow and move less with the
- * wind; near ones are bigger, softer and faster. The last layer is a few big blurred flakes
- * that pass right in front of the "camera" now and then. Blur is drawn once into the sprite,
- * never with a canvas filter per frame (that would cost far more than all the snow).
+ * Layers of snow, far to near. Far flakes are tiny, pale, slow dots that move less with the
+ * wind; the middle ones are crisp round grains; the near ones are real six-armed crystals
+ * that turn slowly as they fall. Each look is drawn once into a sprite, never per frame.
+ * No big blurred flakes: on a dark screen they read as grey smudges, not as snow.
  */
-interface Layer { r: number; alpha: number; soft: number; vy: number; spread: number; swing: number; wind: number; lands: boolean; resp: number }
+interface Layer { r: number; alpha: number; soft: number; vy: number; spread: number; swing: number; wind: number; lands: boolean; resp: number; crystal: boolean }
 const LAYERS: Layer[] = [
-  { r: 1.2, alpha: 0.45, soft: 0.25, vy: 0.3, spread: 0.15, swing: 0.22, wind: 0.5, lands: false, resp: 0.02 },
-  { r: 2.1, alpha: 0.78, soft: 0.4, vy: 0.55, spread: 0.22, swing: 0.42, wind: 0.8, lands: true, resp: 0.035 },
-  { r: 3.6, alpha: 0.62, soft: 0.85, vy: 0.95, spread: 0.25, swing: 0.6, wind: 1, lands: true, resp: 0.045 },
-  { r: 16, alpha: 0.14, soft: 1, vy: 1.9, spread: 0.5, swing: 0.9, wind: 1.5, lands: false, resp: 0.03 },
+  { r: 1.1, alpha: 0.5, soft: 0.3, vy: 0.32, spread: 0.15, swing: 0.22, wind: 0.5, lands: false, resp: 0.02, crystal: false },
+  { r: 1.9, alpha: 0.92, soft: 0.1, vy: 0.6, spread: 0.22, swing: 0.42, wind: 0.8, lands: true, resp: 0.035, crystal: false },
+  { r: 9, alpha: 0.95, soft: 0, vy: 0.95, spread: 0.25, swing: 0.6, wind: 1, lands: true, resp: 0.045, crystal: true },
 ];
-/** Share of the falling flakes in each of the first three layers. */
-const MIX = [0.45, 0.38, 0.17];
-/** Flakes per snow level, and the big blurred ones on top. */
-const FLAKES = [0, 40, 85, 170];
-const BOKEH = [0, 3, 5, 8];
+/** Share of the falling flakes in each layer. */
+const MIX = [0.5, 0.36, 0.14];
+/** Flakes per snow level. */
+const FLAKES = [0, 40, 80, 160];
 /** Fireworks and confetti: warm golds and soft reds instead of a rainbow. */
 const COLORS = ["#ffd27a", "#ffb347", "#fff1d6", "#ff8a5c", "#ffe08a", "#f4a9a0"];
 
 /** fall: its own falling speed; vx/vy: how it moves now (it eases towards where the wind and its sway push it). */
-interface Flake { x: number; y: number; k: number; fall: number; vx: number; vy: number; swing: number; phase: number; phase2: number; freq: number; layer: number }
+interface Flake { x: number; y: number; k: number; fall: number; vx: number; vy: number; swing: number; phase: number; phase2: number; freq: number; layer: number; rot: number; spin: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string; rocket: boolean; target?: number }
 
 class Sky {
@@ -182,7 +184,6 @@ class Sky {
   private stops: (() => void)[] = [];
   private scale = Math.min(window.devicePixelRatio || 1, 1.5);
   private wanted = 0;
-  private wantedBokeh = 0;
   private cleared = false;
   private running = false;
   /** The wind now and where it is heading: a new gust every few seconds, reached slowly. */
@@ -237,12 +238,8 @@ class Sky {
   setLevel(level: number) {
     const less = reduced() ? 0.4 : 1;
     this.wanted = Math.round((FLAKES[level] ?? 0) * less);
-    this.wantedBokeh = reduced() ? 0 : (BOKEH[level] ?? 0);
-    const falling = this.flakes.filter((f) => f.layer < 3).slice(0, this.wanted);
-    const bokeh = this.flakes.filter((f) => f.layer === 3).slice(0, this.wantedBokeh);
-    while (falling.length < this.wanted) falling.push(this.flake(true));
-    while (bokeh.length < this.wantedBokeh) bokeh.push(this.flake(true, 3));
-    this.flakes = [...falling, ...bokeh];
+    this.flakes = this.flakes.slice(0, this.wanted);
+    while (this.flakes.length < this.wanted) this.flakes.push(this.flake(true));
     if (!this.wanted) this.drift.fill(0);
     this.wake();
   }
@@ -291,13 +288,11 @@ class Sky {
       layer = r < MIX[0]! ? 0 : r < MIX[0]! + MIX[1]! ? 1 : 2;
     }
     const l = LAYERS[layer]!;
-    // The big blurred flakes start far above the window, so they come by one at a time with long gaps.
-    const above = layer === 3 ? -40 - Math.random() * innerHeight * 3 : -10;
     return {
       x: x ?? Math.random() * innerWidth,
-      y: y ?? (anywhere && layer !== 3 ? Math.random() * innerHeight : above),
-      // Many small flakes, few big ones.
-      k: 0.55 + Math.random() ** 2 * 0.95,
+      y: y ?? (anywhere ? Math.random() * innerHeight : -10),
+      // Many small flakes, few big ones; crystals stay big enough to show their arms.
+      k: l.crystal ? 0.75 + Math.random() * 0.6 : 0.55 + Math.random() ** 2 * 0.95,
       fall: l.vy * (1 - l.spread + Math.random() * l.spread * 2),
       vx: 0,
       vy: l.vy,
@@ -306,6 +301,8 @@ class Sky {
       phase2: Math.random() * Math.PI * 2,
       freq: 0.01 + Math.random() * 0.014,
       layer,
+      rot: Math.random() * Math.PI * 2,
+      spin: (Math.random() - 0.5) * 0.03,
     };
   }
 
@@ -392,8 +389,14 @@ class Sky {
       else if (f.x < -40) f.x = innerWidth + 40;
       if (f.y < -40) continue;
       const sp = this.sprites[f.layer]!;
-      const w = sp.width * f.k;
-      ctx.drawImage(sp, f.x * s - w / 2, f.y * s - w / 2, w, w);
+      const w = sp.width * f.k * (l.crystal ? 0.5 : 1);
+      if (l.crystal) {
+        // A crystal turns slowly as it falls (and a bit faster in the wind).
+        f.rot += (f.spin + f.vx * 0.004) * step;
+        ctx.setTransform(Math.cos(f.rot), Math.sin(f.rot), -Math.sin(f.rot), Math.cos(f.rot), f.x * s, f.y * s);
+        ctx.drawImage(sp, -w / 2, -w / 2, w, w);
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+      } else ctx.drawImage(sp, f.x * s - w / 2, f.y * s - w / 2, w, w);
     }
     this.drawDrift(step);
     this.drawFireworks(now, step);
@@ -402,9 +405,8 @@ class Sky {
   /** A flake that left the window comes back at the top, unless there are more than wanted (a puff). */
   private respawn(i: number) {
     const f = this.flakes[i]!;
-    // The big blurred flakes are always exactly wantedBokeh; the rest are falling flakes.
-    if (f.layer < 3 && this.flakes.length - this.wantedBokeh > this.wanted) this.flakes.splice(i, 1);
-    else this.flakes[i] = this.flake(false, f.layer === 3 ? 3 : undefined);
+    if (this.flakes.length > this.wanted) this.flakes.splice(i, 1);
+    else this.flakes[i] = this.flake(false);
   }
 
   /** The snowdrift on the player bar: grows slowly, melts even more slowly, soft rounded top. */
@@ -479,13 +481,47 @@ class Sky {
   }
 }
 
-/** One soft white dot per layer, drawn once with that layer's blur and brightness. */
+/** One sprite per layer, drawn once: a round grain, or a six-armed crystal for the near layer. */
 function sprite(l: Layer, scale: number): HTMLCanvasElement {
-  const r = l.r * scale;
+  // Crystals are drawn at twice the size and shrunk when drawn: thin arms stay crisp.
+  const r = l.r * scale * (l.crystal ? 2 : 1);
   const c = document.createElement("canvas");
   c.width = c.height = Math.ceil(r * 2 + 4);
   const g = c.getContext("2d")!;
   const m = c.width / 2;
+  if (l.crystal) {
+    // A faint cold glow behind it, so it stays visible on light covers too.
+    const halo = g.createRadialGradient(m, m, 0, m, m, r);
+    halo.addColorStop(0, `rgba(235,245,255,${(0.35 * l.alpha).toFixed(3)})`);
+    halo.addColorStop(1, "rgba(235,245,255,0)");
+    g.fillStyle = halo;
+    g.fillRect(0, 0, c.width, c.height);
+    g.translate(m, m);
+    g.strokeStyle = `rgba(255,255,255,${l.alpha})`;
+    g.lineCap = "round";
+    g.lineWidth = Math.max(1.2, r * 0.085);
+    for (let k = 0; k < 6; k++) {
+      g.save();
+      g.rotate((k * Math.PI) / 3);
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.lineTo(0, -r * 0.95);
+      // Two pairs of short side branches on each arm.
+      for (const [at, len] of [[0.45, 0.2], [0.7, 0.14]] as const) {
+        g.moveTo(0, -r * at);
+        g.lineTo(-r * len, -r * (at + len * 0.75));
+        g.moveTo(0, -r * at);
+        g.lineTo(r * len, -r * (at + len * 0.75));
+      }
+      g.stroke();
+      g.restore();
+    }
+    g.fillStyle = "#fff";
+    g.beginPath();
+    g.arc(0, 0, g.lineWidth * 1.1, 0, Math.PI * 2);
+    g.fill();
+    return c;
+  }
   const grad = g.createRadialGradient(m, m, 0, m, m, r);
   const a = (v: number) => `rgba(255,255,255,${(v * l.alpha).toFixed(3)})`;
   // A sharper flake keeps its brightness further out; a soft one fades from the centre.
@@ -520,9 +556,10 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(sv
 const STYLE = `
 #sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:64px;pointer-events:none;z-index:2147483001}
 #sai-festive-lights img{position:absolute;left:0;top:0}
-#sai-festive-lights .glow{opacity:.6}
+#sai-festive-lights img.bulb{transform-origin:11px 0;will-change:transform}
+#sai-festive-lights .glow{opacity:.7}
 #sai-festive-lights .glow.breathe{animation:sai-breathe 3.2s ease-in-out infinite}
-#sai-festive-lights i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle,#fff3dc 0,#ffd08a66 40%,transparent 70%);opacity:0;animation:sai-twinkle var(--t,6s) ease-in-out infinite both;animation-delay:var(--d)}
+#sai-festive-lights i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:radial-gradient(circle,#fffaf0 0,#ffd08a88 30%,transparent 70%);opacity:0;animation:sai-twinkle var(--t,6s) ease-in-out infinite both;animation-delay:var(--d)}
 #sai-festive-sheen{position:fixed;inset:0;pointer-events:none;z-index:2147482997;opacity:.75}
 #sai-festive-sheen div{position:absolute;background:radial-gradient(ellipse 55% 80px at 50% 0,#ffc98c14,transparent),linear-gradient(#ffd6a20c,transparent 28px);box-shadow:inset 0 1px 0 #ffd9a833}
 @keyframes sai-twinkle{0%,70%,100%{opacity:0}80%{opacity:.9}}
@@ -545,11 +582,29 @@ const STYLE = `
 #sai-festive-lights,#sai-festive-sheen{transition:opacity .6s}
 html[data-sai-immersive] :is(#sai-festive-lights,#sai-festive-sheen){opacity:0!important}
 @media (prefers-reduced-motion: reduce){#sai-festive-lights i,#sai-festive-lights .glow,.sai-festive-gift.landed svg{animation:none}}
-` + HAT_STYLE;
+` + HAT_STYLE + FROST_STYLE;
 
 // ---- Warm lights with their glow and reflection on the top bar ----
 
 interface Lights { stop: () => void; pulse: (strength: number) => void; breathe: (on: boolean) => void }
+
+/** One swinging bulb: its picture, where it hangs, its angle away from rest and how fast that changes (degrees). */
+interface Swing { el: HTMLImageElement; b: Bulb; angle: number; speed: number; kickAt: number; kick: number; shown: string }
+
+/**
+ * A step of a damped pendulum for each bulb (dt in seconds). Returns how much is still moving.
+ * Pure, tested: a kicked bulb swings past its rest, back, and settles.
+ */
+export function swingStep(list: { angle: number; speed: number }[], dt: number): number {
+  let motion = 0;
+  for (const s of list) {
+    // About one swing a second, and it dies down in a few.
+    s.speed += (-30 * s.angle - 1.5 * s.speed) * dt;
+    s.angle += s.speed * dt;
+    motion += Math.abs(s.angle) + Math.abs(s.speed) * 0.05;
+  }
+  return motion;
+}
 
 function lights(): Lights {
   const root = document.createElement("div");
@@ -557,8 +612,8 @@ function lights(): Lights {
   const glow = document.createElement("img");
   glow.className = "glow";
   glow.alt = "";
-  const bulbs = document.createElement("img");
-  bulbs.alt = "";
+  const garland = document.createElement("img");
+  garland.alt = "";
   // The warm light also falls on the top edges of the glass panels below.
   const sheen = document.createElement("div");
   sheen.id = "sai-festive-sheen";
@@ -574,38 +629,128 @@ function lights(): Lights {
     });
   };
   const fitTimer = setInterval(fit, 1000);
+  const pictures = new Map<string, string>();
+  const picture = (glass: number, lead: number) => {
+    const key = `${glass}:${lead.toFixed(1)}`;
+    if (!pictures.has(key)) pictures.set(key, `data:image/svg+xml,${encodeURIComponent(bulbSvg(glass, lead))}`);
+    return pictures.get(key)!;
+  };
+  let swings: Swing[] = [];
+  const place = (s: Swing) => {
+    const t = `translate(${(s.b.x - 11).toFixed(1)}px,${s.b.y.toFixed(1)}px) rotate(${(s.b.tilt + s.angle).toFixed(2)}deg) scale(${s.b.scale.toFixed(2)})`;
+    if (t !== s.shown) { s.el.style.transform = t; s.shown = t; }
+  };
   let width = 0;
   const draw = () => {
     if (innerWidth === width) return;
     width = innerWidth;
     const plan = warmLights(width);
     glow.src = `data:image/svg+xml,${encodeURIComponent(plan.glow)}`;
-    bulbs.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
+    garland.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
+    swings = plan.bulbs.map((b) => {
+      const el = document.createElement("img");
+      el.alt = "";
+      el.className = "bulb";
+      el.src = picture(b.glass, Math.round(b.lead * 2) / 2);
+      const s: Swing = { el, b, angle: 0, speed: 0, kickAt: 0, kick: 0, shown: "" };
+      place(s);
+      return s;
+    });
     // A quiet twinkle: now and then one bulb in four flares up a little, each at its own pace.
     const sparks = plan.bulbs.filter((_, i) => i % 4 === 1).map((b, i) => {
       const el = document.createElement("i");
       const t = 5 + ((i * 2.3) % 4);
-      el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;--t:${t.toFixed(1)}s;--d:${-((i * 3.1) % t).toFixed(2)}s`;
+      el.style.cssText = `left:${b.gx.toFixed(1)}px;top:${b.gy.toFixed(1)}px;--t:${t.toFixed(1)}s;--d:${-((i * 3.1) % t).toFixed(2)}s`;
       return el;
     });
-    root.replaceChildren(glow, bulbs, ...sparks);
+    root.replaceChildren(glow, garland, ...swings.map((s) => s.el), ...sparks);
     fit();
   };
+
+  // The swinging: a frame loop that runs only while something moves, then sleeps.
+  let frame = 0, running = false, last = 0;
+  const tick = (now: number) => {
+    const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+    last = now;
+    let pending = false;
+    for (const s of swings) {
+      if (s.kickAt) {
+        if (now >= s.kickAt) { s.speed += s.kick; s.kickAt = 0; }
+        else pending = true;
+      }
+    }
+    const motion = swingStep(swings, dt);
+    for (const s of swings) place(s);
+    if (motion / Math.max(1, swings.length) < 0.02 && !pending) {
+      for (const s of swings) { s.angle = 0; s.speed = 0; place(s); }
+      running = false;
+      return;
+    }
+    frame = requestAnimationFrame(tick);
+  };
+  const wake = () => {
+    if (running || reduced() || immersive() || document.hidden) return;
+    running = true;
+    last = 0;
+    frame = requestAnimationFrame(tick);
+  };
+  // The mouse brushing along the top pushes the bulbs it passes.
+  let mx = -1;
+  const onMove = (e: MouseEvent) => {
+    const dx = mx < 0 ? 0 : e.clientX - mx;
+    mx = e.clientX;
+    if (e.clientY > 60 || !dx) return;
+    let hit = false;
+    for (const s of swings) {
+      const d = Math.abs(s.b.gx - e.clientX);
+      if (d < 36 && Math.abs(s.b.gy - e.clientY) < 30) {
+        s.speed += Math.max(-80, Math.min(80, dx * 9)) * (1 - d / 36);
+        hit = true;
+      }
+    }
+    if (hit) wake();
+  };
+  // Now and then a breath of wind runs along the garland from one side to the other.
+  const breeze = () => {
+    if (!swings.length) return;
+    const from = Math.random() < 0.5 ? 0 : innerWidth, now = performance.now();
+    const power = 10 + Math.random() * 22, dir = from ? -1 : 1;
+    for (const s of swings) {
+      s.kickAt = now + Math.abs(s.b.x - from) * 1.4;
+      s.kick = dir * power * (0.6 + Math.random() * 0.8);
+    }
+    wake();
+  };
+  const breezeTimer = setInterval(() => { if (Math.random() < 0.55) breeze(); }, 6000);
   draw();
   addEventListener("resize", draw, { passive: true });
+  addEventListener("mousemove", onMove, { passive: true });
   document.body.append(sheen, root);
-  let last = 0;
+  let lastPulse = 0;
   return {
-    stop: () => { removeEventListener("resize", draw); clearInterval(fitTimer); root.remove(); sheen.remove(); },
+    stop: () => {
+      cancelAnimationFrame(frame);
+      clearInterval(breezeTimer);
+      removeEventListener("resize", draw);
+      removeEventListener("mousemove", onMove);
+      clearInterval(fitTimer);
+      root.remove();
+      sheen.remove();
+    },
     // One opacity animation on one picture: it runs on the GPU, nothing is redrawn.
     pulse: (strength) => {
       const now = performance.now();
-      if (now - last < 180 || immersive() || reduced()) return;
-      last = now;
+      if (now - lastPulse < 180 || immersive() || reduced()) return;
+      lastPulse = now;
       const peak = Math.min(1, 0.72 + strength * 0.28);
       const ease = { duration: 420, easing: "cubic-bezier(.2,.7,.3,1)" };
       glow.animate?.([{ opacity: peak }, { opacity: 0.6 }], ease);
       sheen.animate?.([{ opacity: 0.75 + strength * 0.25 }, { opacity: 0.75 }], ease);
+      // A strong beat gives every bulb a little nudge, each its own way.
+      if (strength > 0.75) {
+        for (const s of swings) s.speed += (Math.random() - 0.5) * 14 * strength;
+        wake();
+      }
     },
     breathe: (on) => glow.classList.toggle("breathe", on),
   };
@@ -960,6 +1105,7 @@ export function applyFestive(f: Festive | null): void {
     breathe = l.breathe;
     return l.stop;
   });
+  start(f.frost, () => frost());
   start(f.hats, () => {
     const h = hats();
     onBeat.push(h.hop);
