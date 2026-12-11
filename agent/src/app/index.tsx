@@ -316,7 +316,6 @@ function RecentChanges() {
     setBusy(snapshot.id);
     try {
       const { exact } = await safeRestore(snapshot, t("undo.backup", { reason: snapshot.reason }));
-      deleteSnapshot(snapshot.id);
       setNote(t(exact ? "res.undone" : "res.undoneInexact"));
     } catch (e) {
       setNote(message(e));

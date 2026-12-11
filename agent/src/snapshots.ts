@@ -172,9 +172,12 @@ export async function previewRestore(snapshot: Snapshot): Promise<RestorePreview
 
 /**
  * Undo that can itself be undone: the playlist's current state is saved as a
- * new undo point before anything is restored.
+ * new undo point before anything is restored. The used undo point is then
+ * removed, wherever the undo was started from (Recent changes or the result card).
  */
 export async function safeRestore(snapshot: Snapshot, backupReason: string): Promise<RestoreResult> {
   await takeSnapshot(snapshot.playlistUri, snapshot.playlistName, backupReason);
-  return restoreSnapshot(snapshot);
+  const result = await restoreSnapshot(snapshot);
+  deleteSnapshot(snapshot.id);
+  return result;
 }

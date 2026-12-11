@@ -87,3 +87,14 @@ test("a full storage drops the oldest undo points instead of failing the change"
   (globalThis as any).localStorage = fakeStorage(100);
   await assert.rejects(takeSnapshot("spotify:playlist:x", "X", "too big"));
 });
+
+test("undo from a result card also removes the used undo point from Recent changes", async () => {
+  (globalThis as any).localStorage = fakeStorage(1_000_000);
+  const { listSnapshots, safeRestore, takeSnapshot } = await import("../src/snapshots");
+  const playlist = fakeSpotify(["a", "b", "c"]);
+  const snapshot = await takeSnapshot("spotify:playlist:x", "X", "remove b");
+  playlist.set(["a", "c"]);
+  await safeRestore(snapshot, "before undo");
+  assert.deepEqual(playlist.uris(), ["a", "b", "c"]);
+  assert.deepEqual(listSnapshots().map((s) => s.reason), ["before undo"]);
+});
