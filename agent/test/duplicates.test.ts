@@ -60,3 +60,14 @@ test("cyrillic titles with punctuation match", () => {
   const groups = findDuplicates([t("Не твоя війна", "Океан Ельзи"), t("Не твоя війна!", "Океан Ельзи")]);
   assert.equal(groups.length, 1);
 });
+
+test("'with' in a bare title is part of the song name", () => {
+  assert.equal(findDuplicates([t("Stay With Me", "Sam Smith"), t("Stay", "Sam Smith")]).length, 0);
+  assert.equal(findDuplicates([t("Song feat. B", "A"), t("Song", "A")]).length, 1);
+});
+
+test("a Cyrillic version word is recognised", () => {
+  const groups = findDuplicates([t("Обійми", "Океан Ельзи"), t("Обійми (акустика)", "Океан Ельзи")]);
+  assert.deepEqual(groups[0]!.entries[1]!.tags, ["acoustic"]);
+  assert.deepEqual(groups[0]!.entries.map((e) => e.suggested), [false, false]);
+});

@@ -30,7 +30,8 @@ export interface DuplicateGroup {
 const VERSION_WORDS: [RegExp, string][] = [
   [/\b(live|concert|unplugged)\b/, "live"],
   [/\bre-?master(ed)?\b/, "remaster"],
-  [/\b(acoustic|акустик\S*)\b/, "acoustic"],
+  // \b only knows Latin letters, so the Cyrillic word gets its own boundaries.
+  [/(?<![\p{L}\p{N}])(acoustic|акустик\p{L}*)(?![\p{L}\p{N}])/u, "acoustic"],
   [/\b(remix|mix|edit|rework|bootleg|flip)\b/, "remix"],
   [/\binstrumental\b/, "instrumental"],
   [/\b(demo|rough)\b/, "demo"],
@@ -63,7 +64,9 @@ function normalize(text: string): string {
   return text
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "") // accents
-    .replace(/\b(feat|ft|featuring|with|prod)\b\.?.*$/, " ")
+    // Only "feat." cuts a bare title: "with" is an ordinary word there ("Stay With Me" is not "Stay");
+    // "(with X)" and "(prod. X)" are in brackets and never reach this point.
+    .replace(/\b(feat|ft|featuring)\b\.?.*$/, " ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 }
