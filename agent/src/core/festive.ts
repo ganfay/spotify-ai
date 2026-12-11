@@ -1,45 +1,49 @@
-// New Year mode: snow, a garland of lights, Santa hats, a sleigh that flies by, and a
-// countdown in the top bar that ends in fireworks at midnight. Part of the startup
-// extension, so it must cost nothing while it is off: one read of local storage.
-// Everything is drawn over Spotify and lets every click through (pointer-events: none).
+// New Year mode: snow with depth, thin warm lights that glow to the beat, frost in the
+// corners, a rare sleigh, gifts, and a small countdown in the top bar that ends in
+// fireworks at midnight. Part of the startup extension, so it must cost nothing while
+// it is off: one read of local storage. Everything is drawn over Spotify and lets every
+// click through (pointer-events: none), except the gifts.
 // No imports from the app: this file ends up in the code that runs at every start.
 
-import { garland, giftSvg, HAT_SVG, PREDICTIONS, SLEIGH_SVG, SNOWMAN_SVG, treeSvg } from "./festive-art";
+import { frostSvg, giftSvg, PREDICTIONS, SLEIGH_SVG, warmLights } from "./festive-art";
 
 export const FESTIVE_KEY = "spotify-ai:festive";
 const FIRED_KEY = "spotify-ai:festive:fired";
+const SLEIGH_KEY = "spotify-ai:festive:sleigh";
 
 export interface Festive {
   /** 0 none, 1 light, 2 normal, 3 blizzard. */
   snow: number;
-  /** A garland of blinking lights along the top of the window. */
+  /** Thin warm lights along the top of the window. */
   lights: boolean;
-  /** Santa hats on the user's avatar and the playing song's cover. */
-  hats: boolean;
-  /** Santa's sleigh crosses the window now and then. */
+  /** The lights glow to the beat of the music. */
+  pulse: boolean;
+  /** Frost in the corners of the window. */
+  frost: boolean;
+  /** Santa's sleigh, rarely. */
   sleigh: boolean;
   /** Days until New Year in the top bar; fireworks at midnight. */
   countdown: boolean;
-  /** A Christmas tree by the library and a snowman by the player. */
-  tree: boolean;
   /** Gifts fall on parachutes now and then; each holds a prediction. */
   gifts: boolean;
 }
 
-export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, hats: true, sleigh: true, countdown: true, tree: true, gifts: true };
+export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, pulse: true, frost: true, sleigh: true, countdown: true, gifts: true };
 
 export function loadFestive(): Festive | null {
   try {
     const raw = localStorage.getItem(FESTIVE_KEY);
     if (!raw) return null;
     const f = JSON.parse(raw) as Partial<Festive>;
+    // Switches that a setting saved by an older version does not have start on;
+    // the ones it has but this version dropped (hats, tree) are left out.
     return {
       snow: Math.max(0, Math.min(3, Math.round(Number(f.snow ?? FESTIVE_DEFAULT.snow)) || 0)),
       lights: f.lights !== false,
-      hats: f.hats !== false,
+      pulse: f.pulse !== false,
+      frost: f.frost !== false,
       sleigh: f.sleigh !== false,
       countdown: f.countdown !== false,
-      tree: f.tree !== false,
       gifts: f.gifts !== false,
     };
   } catch {
@@ -97,18 +101,27 @@ function language(): string {
   return code in TEXT ? code : "en";
 }
 
-/** The text of the top-bar chip, e.g. "🎄 20 days until New Year", "🎄 03:12:45", "🎆 Happy New Year!". */
-export function chipText(left: Left, lang: string): string {
+/** The small top-bar chip: "❄ 20" (days left), "❄ 03:12:45" on the last day, "🎆 2027" in the holidays. */
+export function chipText(left: Left): string {
+  if (left.holidays) return `🎆 ${left.year - 1}`;
+  if (left.days === 0) return `❄ ${left.clock}`;
+  return `❄ ${left.days}`;
+}
+
+/** Its tooltip, in words: "20 days until New Year", "Happy New Year!". */
+export function chipTitle(left: Left, lang: string): string {
   const t = TEXT[lang] ?? TEXT.en!;
-  if (left.holidays) return `🎆 ${t.happy}`;
-  if (left.days === 0) return `🎄 ${left.clock}`;
-  return `🎄 ${t.days(left.days)} ${t.until}`;
+  if (left.holidays) return t.happy;
+  if (left.days === 0) return `${left.clock} ${t.until}`;
+  return `${t.days(left.days)} ${t.until}`;
 }
 
 // ---- Shared helpers ----
 
 const spicetify = () => (window as unknown as { Spicetify?: any }).Spicetify;
 const reduced = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
+/** Spotify hides its controls (lyrics or full screen after a few seconds without the mouse). */
+const immersive = () => document.documentElement.hasAttribute("data-sai-immersive");
 
 /** Calls found(el) once the selector exists (Spotify draws its parts a moment after start). */
 function waitFor(selector: string, found: (el: HTMLElement) => void): () => void {
@@ -124,11 +137,29 @@ function waitFor(selector: string, found: (el: HTMLElement) => void): () => void
 
 // ---- Snow and fireworks: one canvas ----
 
-interface Flake { x: number; y: number; r: number; vy: number; vx: number; swing: number; phase: number; sprite: number }
-interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string; rocket: boolean; target?: number }
+/**
+ * Layers of snow, far to near. Far flakes are small, pale and slow and move less with the
+ * wind; near ones are bigger, softer and faster. The last layer is a few big blurred flakes
+ * that pass right in front of the "camera" now and then. Blur is drawn once into the sprite,
+ * never with a canvas filter per frame (that would cost far more than all the snow).
+ */
+interface Layer { r: number; alpha: number; soft: number; vy: number; spread: number; swing: number; wind: number; lands: boolean }
+const LAYERS: Layer[] = [
+  { r: 1.4, alpha: 0.5, soft: 0.2, vy: 0.32, spread: 0.12, swing: 0.25, wind: 0.5, lands: false },
+  { r: 2.3, alpha: 0.8, soft: 0.3, vy: 0.6, spread: 0.2, swing: 0.45, wind: 0.8, lands: true },
+  { r: 3.6, alpha: 0.9, soft: 0.55, vy: 0.95, spread: 0.25, swing: 0.6, wind: 1, lands: true },
+  { r: 14, alpha: 0.2, soft: 1, vy: 2, spread: 0.6, swing: 0.9, wind: 1.5, lands: false },
+];
+/** Share of the falling flakes in each of the first three layers. */
+const MIX = [0.45, 0.38, 0.17];
+/** Flakes per snow level, and the big blurred ones on top. */
+const FLAKES = [0, 40, 85, 170];
+const BOKEH = [0, 2, 3, 5];
+/** Fireworks and confetti: warm golds and soft reds instead of a rainbow. */
+const COLORS = ["#ffd27a", "#ffb347", "#fff1d6", "#ff8a5c", "#ffe08a", "#f4a9a0"];
 
-const FLAKES = [0, 45, 100, 230];
-const COLORS = ["#ff4d4d", "#ffd84d", "#4dff88", "#4dc3ff", "#c84dff", "#ffffff", "#ff9a3c"];
+interface Flake { x: number; y: number; k: number; vy: number; vx: number; swing: number; phase: number; layer: number }
+interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string; rocket: boolean; target?: number }
 
 class Sky {
   private canvas = document.createElement("canvas");
@@ -137,6 +168,8 @@ class Sky {
   private sparks: Spark[] = [];
   private sprites: HTMLCanvasElement[] = [];
   private drift: number[] = [];
+  private driftFill: CanvasGradient | null = null;
+  private driftFor = -1;
   private bar = { top: Infinity, left: 0, right: 0 };
   private mouse = { x: -999, y: -999 };
   private playing = true;
@@ -147,13 +180,15 @@ class Sky {
   private stops: (() => void)[] = [];
   private scale = Math.min(window.devicePixelRatio || 1, 1.5);
   private wanted = 0;
+  private wantedBokeh = 0;
   private cleared = false;
+  private running = false;
 
   constructor(level: number) {
     this.canvas.id = "sai-festive-sky";
     Object.assign(this.canvas.style, { position: "fixed", inset: "0", width: "100vw", height: "100vh", pointerEvents: "none", zIndex: "2147483000" });
     document.body.appendChild(this.canvas);
-    for (const r of [2, 3.5, 5]) this.sprites.push(sprite(r * this.scale));
+    for (const l of LAYERS) this.sprites.push(sprite(l, this.scale));
     this.setLevel(level);
     this.resize();
     const on = <K extends keyof WindowEventMap>(type: K, fn: (e: WindowEventMap[K]) => void) => {
@@ -167,8 +202,7 @@ class Sky {
     // Where the player bar is (snow piles up on it), and whether music plays (snow slows when paused).
     const watch = setInterval(() => {
       const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
-      const hidden = document.documentElement.hasAttribute("data-sai-immersive");
-      this.bar = bar && bar.height > 0 && !hidden ? { top: bar.top, left: bar.left, right: bar.right } : { top: Infinity, left: 0, right: 0 };
+      this.bar = bar && bar.height > 0 && !immersive() ? { top: bar.top, left: bar.left, right: bar.right } : { top: Infinity, left: 0, right: 0 };
       const p = spicetify()?.Player;
       this.playing = typeof p?.isPlaying === "function" ? !!p.isPlaying() : true;
     }, 1000);
@@ -176,25 +210,32 @@ class Sky {
     // A new song: snow bursts out of its cover.
     const songchange = () => {
       const cover = document.querySelector(".main-nowPlayingWidget-coverArt")?.getBoundingClientRect();
-      if (cover && this.wanted && !reduced()) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 28, 3.2);
+      if (cover && this.wanted && !reduced()) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
     };
-    const hook = setInterval(() => {
-      const p = spicetify()?.Player;
-      if (p?.addEventListener) {
-        clearInterval(hook);
-        p.addEventListener("songchange", songchange);
-        this.stops.push(() => p.removeEventListener?.("songchange", songchange));
-      }
-    }, 500);
-    this.stops.push(() => clearInterval(hook));
+    this.stops.push(onPlayer("songchange", songchange));
+    this.wake();
+  }
+
+  /** Starts the frame loop if it was asleep (it sleeps when there is nothing to draw). */
+  private wake() {
+    if (this.running) return;
+    this.running = true;
+    this.cleared = false;
+    this.last = 0;
     this.frame = requestAnimationFrame((t) => this.tick(t));
   }
 
   setLevel(level: number) {
-    this.wanted = Math.round((FLAKES[level] ?? 0) * (reduced() ? 0.4 : 1));
-    if (this.flakes.length > this.wanted) this.flakes.length = Math.floor(this.wanted);
-    while (this.flakes.length < this.wanted) this.flakes.push(this.flake(true));
+    const less = reduced() ? 0.4 : 1;
+    this.wanted = Math.round((FLAKES[level] ?? 0) * less);
+    this.wantedBokeh = reduced() ? 0 : (BOKEH[level] ?? 0);
+    const falling = this.flakes.filter((f) => f.layer < 3).slice(0, this.wanted);
+    const bokeh = this.flakes.filter((f) => f.layer === 3).slice(0, this.wantedBokeh);
+    while (falling.length < this.wanted) falling.push(this.flake(true));
+    while (bokeh.length < this.wantedBokeh) bokeh.push(this.flake(true, 3));
+    this.flakes = [...falling, ...bokeh];
     if (!this.wanted) this.drift.fill(0);
+    this.wake();
   }
 
   /** Golden dust behind the sleigh. */
@@ -202,23 +243,27 @@ class Sky {
     for (let i = 0; i < 2; i++) {
       this.sparks.push({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 8, vx: -Math.random() * 0.6, vy: Math.random() * 0.6, life: 0.9, color: Math.random() < 0.3 ? "#ffffff" : "#ffd96b", rocket: false });
     }
+    this.wake();
   }
 
-  /** A burst of coloured confetti (an opened gift). */
+  /** A burst of confetti (an opened gift). */
   confetti(x: number, y: number) {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 50; i++) {
       const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 2 + Math.random() * 5;
       this.sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: COLORS[i % COLORS.length]!, rocket: false });
     }
+    this.wake();
   }
 
   fireworks(seconds: number) {
     this.fireworksUntil = performance.now() + seconds * 1000;
     this.nextRocket = 0;
+    this.wake();
   }
 
   destroy() {
     cancelAnimationFrame(this.frame);
+    this.running = false;
     for (const stop of this.stops) stop();
     this.canvas.remove();
   }
@@ -227,31 +272,40 @@ class Sky {
     this.canvas.width = Math.round(innerWidth * this.scale);
     this.canvas.height = Math.round(innerHeight * this.scale);
     this.drift = new Array(Math.ceil(innerWidth / 6) + 1).fill(0);
+    this.driftFor = -1;
   }
 
-  private flake(anywhere: boolean, x?: number, y?: number): Flake {
-    const sprite = Math.random() < 0.5 ? 0 : Math.random() < 0.7 ? 1 : 2;
+  /** A new flake: in a random layer by MIX (or the given one), anywhere on screen or just above it. */
+  private flake(anywhere: boolean, layer?: number, x?: number, y?: number): Flake {
+    if (layer === undefined) {
+      const r = Math.random();
+      layer = r < MIX[0]! ? 0 : r < MIX[0]! + MIX[1]! ? 1 : 2;
+    }
+    const l = LAYERS[layer]!;
+    // The big blurred flakes start far above the window, so they come by one at a time with long gaps.
+    const above = layer === 3 ? -40 - Math.random() * innerHeight * 3 : -10;
     return {
       x: x ?? Math.random() * innerWidth,
-      y: y ?? (anywhere ? Math.random() * innerHeight : -10),
-      r: [2, 3.5, 5][sprite]!,
-      vy: 0.35 + Math.random() * 0.5 + sprite * 0.25,
+      y: y ?? (anywhere && layer !== 3 ? Math.random() * innerHeight : above),
+      k: 0.8 + Math.random() * 0.4,
+      vy: l.vy * (1 - l.spread + Math.random() * l.spread * 2),
       vx: 0,
-      swing: 0.3 + Math.random() * 0.6,
+      swing: l.swing * (0.6 + Math.random() * 0.8),
       phase: Math.random() * Math.PI * 2,
-      sprite,
+      layer,
     };
   }
 
   /** Flakes thrown out of a point; they join the normal snow and fall away. */
   private puff(x: number, y: number, count: number, power: number) {
     for (let i = 0; i < count; i++) {
-      const f = this.flake(false, x, y);
+      const f = this.flake(false, 1 + (i % 2), x, y);
       const a = Math.random() * Math.PI * 2;
       f.vx = Math.cos(a) * power * Math.random();
       f.vy = Math.sin(a) * power * Math.random() - power * 0.6;
       this.flakes.push(f);
     }
+    this.wake();
   }
 
   private tick(now: number) {
@@ -260,81 +314,108 @@ class Sky {
     if (now - this.last < 24) return;
     const step = Math.min(3, (now - this.last) / 16.7);
     this.last = now;
+    // A hidden window draws nothing (the browser slows the frames down anyway).
+    if (document.hidden) return;
     const ctx = this.ctx;
     const s = this.scale;
-    // Nothing to draw (snow off, no fireworks, the drift melted): clear once, then idle.
+    // Nothing to draw (snow off, no fireworks, the drift melted): clear once, then the loop sleeps until wake().
     const idle = !this.flakes.length && !this.sparks.length && now >= this.fireworksUntil && !this.drift.some((h) => h > 0.2);
-    if (idle && this.cleared) return;
+    if (idle && this.cleared) { cancelAnimationFrame(this.frame); this.running = false; return; }
     this.cleared = idle;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     const speed = (this.playing ? 1 : 0.35) * step;
-    // Gusts blow both ways in turn, so the snow does not pile up on one side of the window.
-    const wind = Math.sin(now / 7000) * 0.4 + (this.wanted > 150 ? Math.sin(now / 4300) * 1.2 : 0);
+    // Slow gusts that blow both ways in turn (so the snow does not pile up on one side);
+    // a blizzard gets a stronger second gust on top.
+    const wind = Math.sin(now / 9000) * 0.35 + Math.sin(now / 3700) * 0.12 + (this.wanted > 150 ? Math.sin(now / 4300) * 1.1 : 0);
     const col = 6;
     for (let i = this.flakes.length - 1; i >= 0; i--) {
       const f = this.flakes[i]!;
-      f.phase += 0.02 * speed;
+      const l = LAYERS[f.layer]!;
+      f.phase += 0.016 * speed;
       // Thrown flakes slow down to normal falling.
       f.vx *= 0.96;
-      if (f.vy < 0.35) f.vy += 0.08 * step;
+      if (f.vy < l.vy * 0.6) f.vy += 0.08 * step;
       f.y += f.vy * speed;
-      f.x += (Math.sin(f.phase) * f.swing + wind + f.vx) * speed;
-      // The mouse pushes flakes away.
-      const dx = f.x - this.mouse.x, dy = f.y - this.mouse.y, d2 = dx * dx + dy * dy;
-      if (d2 < 6400 && d2 > 1) {
-        const push = (1 - Math.sqrt(d2) / 80) * 2.4 * step;
-        f.x += (dx / Math.sqrt(d2)) * push;
-        f.y += (dy / Math.sqrt(d2)) * push;
+      f.x += (Math.sin(f.phase) * f.swing + wind * l.wind + f.vx) * speed;
+      // The mouse pushes the near flakes away (the far ones are "behind the glass").
+      if (f.layer === 1 || f.layer === 2) {
+        const dx = f.x - this.mouse.x, dy = f.y - this.mouse.y, d2 = dx * dx + dy * dy;
+        if (d2 < 6400 && d2 > 1) {
+          const d = Math.sqrt(d2), push = (1 - d / 80) * 2.4 * step * l.wind;
+          f.x += (dx / d) * push;
+          f.y += (dy / d) * push;
+        }
       }
       // Landing on the player bar: the flake becomes part of the snowdrift.
-      const c = Math.floor(f.x / col);
-      const onBar = f.x > this.bar.left && f.x < this.bar.right && this.drift[c] !== undefined;
-      if (onBar && f.y >= this.bar.top - this.drift[c]! && f.y < this.bar.top + 12) {
-        this.drift[c] = Math.min(14, this.drift[c]! + f.r * 0.35);
-        if (this.drift[c - 1] !== undefined) this.drift[c - 1] = Math.min(14, this.drift[c - 1]! + f.r * 0.12);
-        if (this.drift[c + 1] !== undefined) this.drift[c + 1] = Math.min(14, this.drift[c + 1]! + f.r * 0.12);
-        this.respawn(i);
-        continue;
+      if (l.lands) {
+        const c = Math.floor(f.x / col);
+        const onBar = f.x > this.bar.left && f.x < this.bar.right && this.drift[c] !== undefined;
+        if (onBar && f.y >= this.bar.top - this.drift[c]! && f.y < this.bar.top + 12) {
+          this.drift[c] = Math.min(10, this.drift[c]! + l.r * 0.16);
+          if (this.drift[c - 1] !== undefined) this.drift[c - 1] = Math.min(10, this.drift[c - 1]! + l.r * 0.07);
+          if (this.drift[c + 1] !== undefined) this.drift[c + 1] = Math.min(10, this.drift[c + 1]! + l.r * 0.07);
+          this.respawn(i);
+          continue;
+        }
       }
-      if (f.y > innerHeight + 10) {
+      if (f.y > innerHeight + 40) {
         this.respawn(i);
         continue;
       }
       // Blown out on one side, it comes back on the other.
-      if (f.x > innerWidth + 20) f.x = -20;
-      else if (f.x < -20) f.x = innerWidth + 20;
-      const sp = this.sprites[f.sprite]!;
-      ctx.drawImage(sp, f.x * s - sp.width / 2, f.y * s - sp.height / 2);
+      if (f.x > innerWidth + 40) f.x = -40;
+      else if (f.x < -40) f.x = innerWidth + 40;
+      if (f.y < -40) continue;
+      const sp = this.sprites[f.layer]!;
+      const w = sp.width * f.k;
+      ctx.drawImage(sp, f.x * s - w / 2, f.y * s - w / 2, w, w);
     }
-
-    // The snowdrift slowly melts, so it stays a thin cap instead of a wall.
-    if (this.bar.top < Infinity && this.drift.some((h) => h > 0.2)) {
-      ctx.fillStyle = "rgba(245,250,255,.92)";
-      ctx.beginPath();
-      ctx.moveTo(this.bar.left * s, this.bar.top * s);
-      for (let c = 0; c < this.drift.length; c++) {
-        const x = c * col + col / 2;
-        if (x < this.bar.left || x > this.bar.right) continue;
-        this.drift[c] = Math.max(0, this.drift[c]! - 0.0025 * step);
-        ctx.lineTo(x * s, (this.bar.top - this.drift[c]!) * s);
-      }
-      ctx.lineTo(this.bar.right * s, this.bar.top * s);
-      ctx.closePath();
-      ctx.fill();
-    }
-
+    this.drawDrift(step);
     this.drawFireworks(now, step);
   }
 
+  /** A flake that left the window comes back at the top, unless there are more than wanted (a puff). */
   private respawn(i: number) {
-    if (this.flakes.length > this.wanted) this.flakes.splice(i, 1);
-    else this.flakes[i] = this.flake(false);
+    const f = this.flakes[i]!;
+    // The big blurred flakes are always exactly wantedBokeh; the rest are falling flakes.
+    if (f.layer < 3 && this.flakes.length - this.wantedBokeh > this.wanted) this.flakes.splice(i, 1);
+    else this.flakes[i] = this.flake(false, f.layer === 3 ? 3 : undefined);
+  }
+
+  /** The snowdrift on the player bar: grows slowly, melts even more slowly, soft rounded top. */
+  private drawDrift(step: number) {
+    if (this.bar.top === Infinity || !this.drift.some((h) => h > 0.2)) return;
+    const ctx = this.ctx, s = this.scale, col = 6;
+    if (this.driftFor !== this.bar.top) {
+      this.driftFor = this.bar.top;
+      this.driftFill = ctx.createLinearGradient(0, (this.bar.top - 10) * s, 0, this.bar.top * s);
+      this.driftFill.addColorStop(0, "rgba(255,255,255,.95)");
+      this.driftFill.addColorStop(1, "rgba(214,228,245,.9)");
+    }
+    ctx.fillStyle = this.driftFill!;
+    ctx.beginPath();
+    ctx.moveTo(this.bar.left * s, this.bar.top * s);
+    let px = this.bar.left, py = this.bar.top;
+    for (let c = 0; c < this.drift.length; c++) {
+      const x = c * col + col / 2;
+      if (x < this.bar.left || x > this.bar.right) continue;
+      this.drift[c] = Math.max(0, this.drift[c]! - 0.0012 * step);
+      const y = this.bar.top - this.drift[c]!;
+      // A curve through the middles between the columns: no steps on the top of the snow.
+      ctx.quadraticCurveTo(px * s, py * s, ((px + x) / 2) * s, ((py + y) / 2) * s);
+      px = x;
+      py = y;
+    }
+    ctx.lineTo(this.bar.right * s, this.bar.top * s);
+    ctx.closePath();
+    ctx.fill();
   }
 
   private drawFireworks(now: number, step: number) {
-    if (now < this.fireworksUntil && now >= this.nextRocket) {
-      this.nextRocket = now + 250 + Math.random() * 650;
+    // New rockets only while there are not too many sparks (keeps the frame time flat).
+    if (now < this.fireworksUntil && now >= this.nextRocket && this.sparks.length < 600) {
+      this.nextRocket = now + 300 + Math.random() * 700;
       this.sparks.push({
         x: innerWidth * (0.15 + Math.random() * 0.7), y: innerHeight, vx: (Math.random() - 0.5) * 1.5, vy: -(9 + Math.random() * 4),
         life: 1, color: "#fff6d5", rocket: true, target: innerHeight * (0.15 + Math.random() * 0.35),
@@ -352,7 +433,7 @@ class Sky {
         if (p.y <= p.target! || p.vy >= -1) {
           this.sparks.splice(i, 1);
           const color = COLORS[Math.floor(Math.random() * COLORS.length)]!;
-          const n = 70;
+          const n = 48;
           for (let k = 0; k < n; k++) {
             const a = (k / n) * Math.PI * 2, v = 2 + Math.random() * 3.5;
             this.sparks.push({ x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: Math.random() < 0.2 ? "#ffffff" : color, rocket: false });
@@ -367,46 +448,62 @@ class Sky {
       }
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x * s, p.y * s, (p.rocket ? 2.2 : 1.8) * s, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect((p.x - 1) * s, (p.y - 1) * s, (p.rocket ? 3 : 2.2) * s, (p.rocket ? 3 : 2.2) * s);
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = "source-over";
   }
 }
 
-/** A soft white dot, drawn once and reused for every flake of that size. */
-function sprite(r: number): HTMLCanvasElement {
+/** One soft white dot per layer, drawn once with that layer's blur and brightness. */
+function sprite(l: Layer, scale: number): HTMLCanvasElement {
+  const r = l.r * scale;
   const c = document.createElement("canvas");
   c.width = c.height = Math.ceil(r * 2 + 4);
   const g = c.getContext("2d")!;
   const m = c.width / 2;
   const grad = g.createRadialGradient(m, m, 0, m, m, r);
-  grad.addColorStop(0, "rgba(255,255,255,.95)");
-  grad.addColorStop(0.55, "rgba(255,255,255,.7)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
+  const a = (v: number) => `rgba(255,255,255,${(v * l.alpha).toFixed(3)})`;
+  // A sharper flake keeps its brightness further out; a soft one fades from the centre.
+  grad.addColorStop(0, a(1));
+  grad.addColorStop(0.5 - l.soft * 0.3, a(0.85 - l.soft * 0.35));
+  grad.addColorStop(0.85, a(0.25 * (1 - l.soft * 0.5)));
+  grad.addColorStop(1, a(0));
   g.fillStyle = grad;
-  g.beginPath();
-  g.arc(m, m, r, 0, Math.PI * 2);
-  g.fill();
+  g.fillRect(0, 0, c.width, c.height);
   return c;
 }
 
-// ---- Styles: garland, hats, sleigh, chip, banner ----
+/** Listens to a Spicetify player event once the player is there; returns the way to stop. */
+function onPlayer(event: string, fn: () => void): () => void {
+  let player: any = null, tries = 0;
+  const hook = setInterval(() => {
+    const p = spicetify()?.Player;
+    if (++tries > 120) clearInterval(hook);
+    if (p?.addEventListener) {
+      clearInterval(hook);
+      player = p;
+      p.addEventListener(event, fn);
+    }
+  }, 500);
+  return () => { clearInterval(hook); player?.removeEventListener?.(event, fn); };
+}
 
-const HAT = "data:image/svg+xml," + encodeURIComponent(HAT_SVG);
+// ---- Styles ----
+
 const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
 const STYLE = `
-#sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:60px;pointer-events:none;z-index:2147483001}
-#sai-festive-lights img{position:absolute;left:0;top:0;filter:drop-shadow(0 2px 2px #0007)}
-#sai-festive-lights i{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:radial-gradient(circle,var(--c) 0,color-mix(in srgb,var(--c) 45%,transparent) 30%,transparent 70%);mix-blend-mode:screen;animation:sai-blink 2.4s ease-in-out infinite both;animation-delay:var(--d)}
-@keyframes sai-blink{0%,100%{opacity:.95}50%{opacity:.15}}
-.sai-festive-hat{position:fixed;pointer-events:none;z-index:2147483001;background:url("${HAT}") no-repeat center/contain;transition:opacity .2s}
-#sai-festive-chip{display:inline-flex;align-items:center;height:32px;padding:0 12px;margin:0 8px;border-radius:16px;white-space:nowrap;font:700 13px/1 var(--encore-body-font-stack,system-ui,sans-serif);color:#fff;background:linear-gradient(90deg,#b3121288,#0f7a3a88);border:1px solid #ffffff2a;font-variant-numeric:tabular-nums;cursor:default;flex:none;-webkit-app-region:no-drag}
+#sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:64px;pointer-events:none;z-index:2147483001}
+#sai-festive-lights img{position:absolute;left:0;top:0}
+#sai-festive-lights .glow{opacity:.6}
+#sai-festive-lights .glow.breathe{animation:sai-breathe 3.2s ease-in-out infinite}
+#sai-festive-lights i{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:radial-gradient(circle,#fff3dc 0,#ffd08a66 40%,transparent 70%);opacity:0;animation:sai-twinkle 4.8s ease-in-out infinite both;animation-delay:var(--d)}
+@keyframes sai-twinkle{0%,70%,100%{opacity:0}80%{opacity:.9}}
+@keyframes sai-breathe{0%,100%{opacity:.45}50%{opacity:.85}}
+.sai-festive-frost{position:fixed;width:240px;height:240px;pointer-events:none;z-index:2147482999;background:no-repeat center/contain}
+#sai-festive-chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;margin:0 6px;border-radius:14px;white-space:nowrap;font:600 13px/1 var(--encore-body-font-stack,system-ui,sans-serif);color:#fff6e8;background:#ffffff10;border:1px solid #ffffff1c;font-variant-numeric:tabular-nums;cursor:default;flex:none;-webkit-app-region:no-drag}
 #sai-festive-sleigh{position:fixed;left:0;top:0;width:290px;height:94px;z-index:2147483002;pointer-events:none;background:no-repeat center/contain;filter:drop-shadow(0 6px 8px #0009);will-change:transform}
-.sai-festive-deco{position:fixed;pointer-events:none;z-index:2147483000;background:no-repeat bottom center/contain;filter:drop-shadow(0 4px 6px #0008)}
 .sai-festive-gift{position:fixed;left:0;top:0;width:64px;height:90px;z-index:2147483002;cursor:pointer;will-change:transform;filter:drop-shadow(0 4px 6px #0009)}
 .sai-festive-gift svg{width:100%;height:100%;overflow:visible}
 .sai-festive-gift .lid{transition:transform .5s cubic-bezier(.2,1.4,.4,1)}
@@ -414,73 +511,156 @@ const STYLE = `
 .sai-festive-gift.open .chute{opacity:0;transition:opacity .3s}
 .sai-festive-gift.landed{animation:sai-wiggle 1.6s ease-in-out infinite}
 @keyframes sai-wiggle{0%,80%,100%{rotate:0deg}85%{rotate:-8deg}90%{rotate:8deg}95%{rotate:-4deg}}
-.sai-festive-note{position:fixed;z-index:2147483003;max-width:260px;padding:12px 14px;border-radius:12px;background:#fffdf5;color:#3a2414;font:700 14px/1.4 var(--encore-body-font-stack,system-ui,sans-serif);box-shadow:0 10px 30px #000a;border-top:4px solid #d81f26;pointer-events:none;animation:sai-pop .4s cubic-bezier(.2,1.6,.4,1) both}
-#sai-festive-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483003;pointer-events:none;text-align:center;font:900 64px/1.1 var(--encore-title-font-stack,system-ui,sans-serif);color:#fff;text-shadow:0 0 18px #ffd84d,0 4px 18px #000c;animation:sai-pop .6s cubic-bezier(.2,1.6,.4,1) both}
+.sai-festive-note{position:fixed;z-index:2147483003;max-width:260px;padding:12px 14px;border-radius:12px;background:#fffdf5;color:#3a2414;font:700 14px/1.4 var(--encore-body-font-stack,system-ui,sans-serif);box-shadow:0 10px 30px #000a;border-top:4px solid #d8a13a;pointer-events:none;animation:sai-pop .4s cubic-bezier(.2,1.6,.4,1) both}
+#sai-festive-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483003;pointer-events:none;text-align:center;font:900 64px/1.1 var(--encore-title-font-stack,system-ui,sans-serif);color:#fff8ea;text-shadow:0 0 18px #ffc96b,0 4px 18px #000c;animation:sai-pop .6s cubic-bezier(.2,1.6,.4,1) both}
 #sai-festive-banner small{display:block;font-size:22px;font-weight:700;margin-top:10px;opacity:.9}
 @keyframes sai-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
-#sai-festive-lights,.sai-festive-hat,.sai-festive-deco{transition:opacity .6s}
-html[data-sai-immersive] :is(#sai-festive-lights,.sai-festive-hat,.sai-festive-deco){opacity:0!important}
-@media (prefers-reduced-motion: reduce){#sai-festive-lights i,.sai-festive-gift.landed{animation:none}}
+#sai-festive-lights,.sai-festive-frost{transition:opacity .6s}
+html[data-sai-immersive] :is(#sai-festive-lights,.sai-festive-frost){opacity:0!important}
+@media (prefers-reduced-motion: reduce){#sai-festive-lights i,#sai-festive-lights .glow,.sai-festive-gift.landed{animation:none}}
 `;
 
-function lights(): () => void {
+// ---- Warm lights with their glow and reflection on the top bar ----
+
+interface Lights { stop: () => void; pulse: (strength: number) => void; breathe: (on: boolean) => void }
+
+function lights(): Lights {
   const root = document.createElement("div");
   root.id = "sai-festive-lights";
+  const glow = document.createElement("img");
+  glow.className = "glow";
+  glow.alt = "";
+  const wire = document.createElement("img");
+  wire.alt = "";
   let width = 0;
   const draw = () => {
     if (innerWidth === width) return;
     width = innerWidth;
-    const plan = garland(width);
-    const img = document.createElement("img");
-    img.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
-    img.alt = "";
-    root.replaceChildren(img);
-    // Glows over the bulbs, in their own layer so nothing cuts them off.
-    plan.bulbs.forEach((b, i) => {
-      const glow = document.createElement("i");
-      glow.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;--c:${b.color};--d:${-((i * 0.37) % 2.4).toFixed(2)}s`;
-      root.appendChild(glow);
+    const plan = warmLights(width);
+    glow.src = `data:image/svg+xml,${encodeURIComponent(plan.glow)}`;
+    wire.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
+    // A quiet twinkle: now and then one bulb in four flares up a little.
+    const sparks = plan.bulbs.filter((_, i) => i % 4 === 1).map((b, i) => {
+      const el = document.createElement("i");
+      el.style.cssText = `left:${b.x.toFixed(1)}px;top:${b.y.toFixed(1)}px;--d:${-((i * 1.7) % 4.8).toFixed(2)}s`;
+      return el;
     });
+    root.replaceChildren(glow, wire, ...sparks);
   };
   draw();
   addEventListener("resize", draw, { passive: true });
   document.body.appendChild(root);
-  return () => { removeEventListener("resize", draw); root.remove(); };
+  let last = 0;
+  return {
+    stop: () => { removeEventListener("resize", draw); root.remove(); },
+    // One opacity animation on one picture: it runs on the GPU, nothing is redrawn.
+    pulse: (strength) => {
+      const now = performance.now();
+      if (now - last < 180 || immersive() || reduced()) return;
+      last = now;
+      const peak = Math.min(1, 0.72 + strength * 0.28);
+      glow.animate?.([{ opacity: peak }, { opacity: 0.6 }], { duration: 420, easing: "cubic-bezier(.2,.7,.3,1)" });
+    },
+    breathe: (on) => glow.classList.toggle("breathe", on),
+  };
 }
 
-/** Where the hats sit: [selectors tried in turn, hat width relative to the element, how far the brim comes down (share of the element), tilt]. */
-const HATS: [string[], number, number, number][] = [
-  [['[data-testid="user-widget-link"]', ".main-userWidget-box"], 0.78, 0.14, -6],
-  [[".main-nowPlayingWidget-coverArt", '[data-testid="now-playing-widget"] img'], 0.95, 0.16, -6],
-];
+// ---- The lights follow the beat: Spotify's analysis of the song (beat times), not its sound ----
 
-/** Santa hats as small pictures laid over Spotify's own avatar and cover (no clipping by its boxes). */
-function hats(): () => void {
-  const els = HATS.map(() => {
+interface Beat { at: number; strength: number }
+
+/** First beat later than `ms` (beats sorted by time). */
+export function nextBeat(beats: Beat[], ms: number): number {
+  let lo = 0, hi = beats.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (beats[mid]!.at <= ms) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Beats with some confidence, in milliseconds, from Spicetify's audio analysis. */
+export function beatsOf(data: unknown): Beat[] {
+  const list = (data as { beats?: { start?: number; confidence?: number }[] } | null)?.beats;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((b) => typeof b?.start === "number" && (b.confidence ?? 0) >= 0.15)
+    .map((b) => ({ at: b.start! * 1000, strength: Math.min(1, b.confidence ?? 0) }));
+}
+
+/**
+ * Pulses the lights on every beat of the playing song. The beat times come from
+ * Spicetify.getAudioData (one request per song); the position from the player, read again
+ * before every beat, so a seek or a pause never puts it off for long. Without beat data
+ * (no analysis for this track, or Spotify refused it) the lights breathe slowly instead.
+ */
+function beat(l: Lights): () => void {
+  let beats: Beat[] = [];
+  let uri = "";
+  let token = 0;
+  let firedAt = -1;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
+  const player = () => spicetify()?.Player;
+  const load = async () => {
+    const p = player();
+    const u: string = p?.data?.item?.uri ?? p?.data?.track?.uri ?? "";
+    if (!u || u === uri) return;
+    uri = u;
+    beats = [];
+    firedAt = -1;
+    const mine = ++token;
+    const get = spicetify()?.getAudioData;
+    if (typeof get !== "function" || !u.startsWith("spotify:track:")) return;
+    try {
+      const data = await Promise.race([get(u), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000))]);
+      if (mine === token) beats = beatsOf(data);
+    } catch { /* no analysis: the lights breathe instead */ }
+  };
+  const schedule = () => {
+    clearTimeout(timer);
+    if (stopped) return;
+    const p = player();
+    const playing = typeof p?.isPlaying === "function" && !!p.isPlaying();
+    l.breathe(playing && !beats.length);
+    if (!playing || !beats.length || document.hidden || typeof p?.getProgress !== "function") { timer = setTimeout(schedule, 1000); return; }
+    const pos = Number(p.getProgress()) || 0;
+    // Never the same beat twice: after a beat fires, the next one must come after it.
+    const i = nextBeat(beats, Math.max(pos - 20, firedAt));
+    const next = beats[i];
+    if (!next) { timer = setTimeout(schedule, 1000); return; }
+    const wait = next.at - pos;
+    if (wait > 1000) { timer = setTimeout(schedule, 1000); return; }
+    timer = setTimeout(() => {
+      firedAt = next.at;
+      l.pulse(next.strength);
+      schedule();
+    }, Math.max(0, wait));
+  };
+  const song = () => { void load().then(schedule); };
+  const stopSong = onPlayer("songchange", song);
+  const first = setTimeout(song, 1500);
+  schedule();
+  return () => { stopped = true; clearTimeout(timer); clearTimeout(first); stopSong(); l.breathe(false); };
+}
+
+// ---- Frost in the corners ----
+
+function frost(): () => void {
+  const url = svgUrl(frostSvg(240));
+  const corners: [string, string][] = [["left:0;top:0", "none"], ["right:0;top:0", "scaleX(-1)"], ["left:0;bottom:0", "scaleY(-1)"], ["right:0;bottom:0", "scale(-1,-1)"]];
+  const els = corners.map(([where, flip]) => {
     const el = document.createElement("div");
-    el.className = "sai-festive-hat";
-    document.body.appendChild(el);
+    el.className = "sai-festive-frost";
+    el.style.cssText = `${where};transform:${flip};background-image:${url}`;
     return el;
   });
-  const place = () => {
-    HATS.forEach(([selectors, size, down, tilt], i) => {
-      const el = els[i]!;
-      let target: Element | null = null;
-      for (const sel of selectors) if ((target = document.querySelector(sel))) break;
-      const r = target?.getBoundingClientRect();
-      if (!r || r.width < 8) { el.style.opacity = "0"; return; }
-      // The picture is 100 × 90: the brim spans x 4…70 and ends at y 80, the tip flops to the right.
-      const w = r.width * size, h = w * 0.9;
-      const left = r.left + r.width / 2 - w * 0.37;
-      const top = Math.max(0, r.top + r.height * down - h * (80 / 90));
-      Object.assign(el.style, { opacity: "1", width: `${w}px`, height: `${h}px`, left: `${left}px`, top: `${top}px`, transform: `rotate(${tilt}deg)`, transformOrigin: "37% 85%" });
-    });
-  };
-  place();
-  const timer = setInterval(place, 700);
-  addEventListener("resize", place, { passive: true });
-  return () => { clearInterval(timer); removeEventListener("resize", place); for (const el of els) el.remove(); };
+  document.body.append(...els);
+  return () => { for (const el of els) el.remove(); };
 }
+
+// ---- Santa's sleigh: a rare surprise ----
 
 /** One flight of the sleigh across the window, with golden dust behind it. */
 function flySleigh(sky: () => Sky, seconds: number): () => void {
@@ -506,44 +686,32 @@ function flySleigh(sky: () => Sky, seconds: number): () => void {
   return () => { cancelAnimationFrame(frame); el.remove(); };
 }
 
+/** Whether the sleigh may fly now: at most twice a day. Records the flight when it may. */
+export function sleighAllowed(now: Date, store: Pick<Storage, "getItem" | "setItem">): boolean {
+  const day = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  let seen = { day: "", n: 0 };
+  try { seen = { ...seen, ...JSON.parse(store.getItem(SLEIGH_KEY) || "{}") }; } catch { /* first time */ }
+  const n = seen.day === day ? seen.n : 0;
+  if (n >= 2) return false;
+  try { store.setItem(SLEIGH_KEY, JSON.stringify({ day, n: n + 1 })); } catch { /* fly anyway */ }
+  return true;
+}
+
 function sleigh(sky: () => Sky): () => void {
   let stopFlight = () => {};
-  // First flight half a minute after start, then every 4–9 minutes.
-  let timer = setTimeout(function next() {
-    if (!document.hidden) { stopFlight(); stopFlight = flySleigh(sky, 13); }
-    timer = setTimeout(next, 240_000 + Math.random() * 300_000);
-  }, 30_000);
-  return () => { clearTimeout(timer); stopFlight(); };
+  // Every quarter of an hour a small chance: about once in three hours, never more than twice a day.
+  const timer = setInterval(() => {
+    if (document.hidden || immersive() || Math.random() > 0.08) return;
+    if (!sleighAllowed(new Date(), localStorage)) return;
+    stopFlight();
+    stopFlight = flySleigh(sky, 13);
+  }, 15 * 60_000);
+  return () => { clearInterval(timer); stopFlight(); };
 }
 
-/** A Christmas tree at the bottom of the library and a waving snowman by the player, both standing on the player bar. */
-function decor(): () => void {
-  const tree = document.createElement("div");
-  tree.className = "sai-festive-deco";
-  tree.style.backgroundImage = svgUrl(treeSvg());
-  const snowman = document.createElement("div");
-  snowman.className = "sai-festive-deco";
-  snowman.style.backgroundImage = svgUrl(SNOWMAN_SVG);
-  document.body.append(tree, snowman);
-  const place = () => {
-    const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
-    const nav = document.querySelector(".Root__nav-bar")?.getBoundingClientRect();
-    const show = !!bar && bar.height > 0;
-    tree.style.display = snowman.style.display = show ? "" : "none";
-    if (!show) return;
-    // The library slides away in the lyrics and full-screen views: the tree goes with it.
-    tree.style.display = nav && nav.width > 150 && nav.right > 150 ? "" : "none";
-    const right = nav ? nav.right : 0;
-    Object.assign(tree.style, { width: "84px", height: "107px", left: `${right - 98}px`, top: `${bar.top - 108}px` });
-    Object.assign(snowman.style, { width: "54px", height: "70px", left: `${bar.right - 74}px`, top: `${bar.top - 68}px` });
-  };
-  place();
-  const timer = setInterval(place, 1000);
-  addEventListener("resize", place, { passive: true });
-  return () => { clearInterval(timer); removeEventListener("resize", place); tree.remove(); snowman.remove(); };
-}
+// ---- Gifts ----
 
-const GIFT_COLORS: [string, string][] = [["#d81f26", "#f2c14e"], ["#2d7fd8", "#ffffff"], ["#2fa64d", "#ff4b4b"], ["#8b3fd9", "#f2c14e"]];
+const GIFT_COLORS: [string, string][] = [["#b3262b", "#f2c14e"], ["#1f4e8c", "#f3e6c8"], ["#2c6e45", "#f2c14e"], ["#6d3a8c", "#f2c14e"]];
 
 /** One gift on a parachute: it floats down, waits on the player bar and opens with a prediction when clicked. */
 function dropGift(sky: () => Sky): () => void {
@@ -612,6 +780,8 @@ function gifts(sky: () => Sky): () => void {
   return () => { clearTimeout(timer); stopGift(); };
 }
 
+// ---- Countdown and midnight ----
+
 function banner(big: string, small: string, ms: number): void {
   document.getElementById("sai-festive-banner")?.remove();
   const el = document.createElement("div");
@@ -626,7 +796,7 @@ function banner(big: string, small: string, ms: number): void {
   setTimeout(() => el.remove(), ms);
 }
 
-function countdown(sky: () => Sky): () => void {
+function countdown(sky: () => Sky, pulse: (s: number) => void): () => void {
   const chip = document.createElement("div");
   chip.id = "sai-festive-chip";
   // Next to the row of app buttons (inside it the chip would be cut off), else after our own button.
@@ -640,8 +810,8 @@ function countdown(sky: () => Sky): () => void {
     const now = new Date();
     const left = untilNewYear(now);
     const lang = language();
-    chip.textContent = chipText(left, lang);
-    chip.title = `${left.days} · ${left.clock}`;
+    chip.textContent = chipText(left);
+    chip.title = chipTitle(left, lang);
     if (!chip.isConnected) put();
     // The last ten seconds: big numbers in the middle of the window.
     const sec = Math.ceil(left.ms / 1000);
@@ -649,7 +819,7 @@ function countdown(sky: () => Sky): () => void {
     // Midnight passed while Spotify was open, or it was opened in the first 10 minutes of the year.
     const crossed = left.ms > before + 1000; // the target jumped a whole year ahead
     const early = now.getMonth() === 0 && now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() < 10;
-    if (crossed || early) celebrate(now.getFullYear(), sky, lang);
+    if (crossed || early) celebrate(now.getFullYear(), sky, pulse, lang);
     before = left.ms;
   };
   tick();
@@ -657,27 +827,30 @@ function countdown(sky: () => Sky): () => void {
   return () => { clearInterval(timer); stopWait(); chip.remove(); };
 }
 
-function celebrate(year: number, sky: () => Sky, lang: string, force = false): void {
-  if (!force) {
-    try {
-      if (localStorage.getItem(FIRED_KEY) === String(year)) return;
-      localStorage.setItem(FIRED_KEY, String(year));
-    } catch { /* show it anyway */ }
-  }
+/** Midnight: fireworks for a minute and a half, the new year in big golden letters, the lights flash. Once a year. */
+function celebrate(year: number, sky: () => Sky, pulse: (s: number) => void, lang: string): void {
+  try {
+    if (localStorage.getItem(FIRED_KEY) === String(year)) return;
+    localStorage.setItem(FIRED_KEY, String(year));
+  } catch { /* show it anyway */ }
   sky().fireworks(90);
-  banner(`🎆 ${year} 🎆`, (TEXT[lang] ?? TEXT.en!).happy, 12_000);
+  banner(`${year}`, (TEXT[lang] ?? TEXT.en!).happy, 12_000);
+  for (let i = 0; i < 12; i++) setTimeout(() => pulse(1), i * 450);
 }
 
 // ---- Switching it on and off ----
 
-interface State { sky: Sky | null; stops: (() => void)[]; style: HTMLStyleElement }
+interface State { sky: Sky | null; stops: (() => void)[]; style: HTMLStyleElement; previews: { sleigh: () => void; gift: () => void } }
 let current: State | null = null;
 
 /** Turns New Year mode on with these settings, or off completely when given null. */
 export function applyFestive(f: Festive | null): void {
   if (current) {
     for (const stop of current.stops) stop();
+    current.previews.sleigh();
+    current.previews.gift();
     current.sky?.destroy();
+    document.getElementById("sai-festive-banner")?.remove();
     current.style.remove();
     current = null;
   }
@@ -688,44 +861,42 @@ export function applyFestive(f: Festive | null): void {
   style.id = "sai-festive-style";
   style.textContent = STYLE;
   document.head.appendChild(style);
-  const state: State = { sky: null, stops: [], style };
+  const state: State = { sky: null, stops: [], style, previews: { sleigh: () => {}, gift: () => {} } };
   current = state;
   const sky = () => (state.sky ??= new Sky(0));
   // When Spotify hides its controls (lyrics or full screen, a few seconds without the mouse),
   // everything that hangs on them hides too; only the snow stays.
-  const immersive = setInterval(() => {
+  const watch = setInterval(() => {
     const on = !!document.querySelector(".Root__cinema-view--controls-hidden");
-    if (on !== document.documentElement.hasAttribute("data-sai-immersive")) document.documentElement.toggleAttribute("data-sai-immersive", on);
+    if (on !== immersive()) document.documentElement.toggleAttribute("data-sai-immersive", on);
   }, 400);
-  state.stops.push(() => { clearInterval(immersive); document.documentElement.removeAttribute("data-sai-immersive"); });
+  state.stops.push(() => { clearInterval(watch); document.documentElement.removeAttribute("data-sai-immersive"); });
   if (f.snow > 0) sky().setLevel(f.snow);
-  if (f.lights) state.stops.push(lights());
-  if (f.hats) state.stops.push(hats());
+  let pulse = (_: number) => {};
+  if (f.lights) {
+    const l = lights();
+    state.stops.push(l.stop);
+    pulse = l.pulse;
+    if (f.pulse) state.stops.push(beat(l));
+  }
+  if (f.frost) state.stops.push(frost());
   if (f.sleigh) state.stops.push(sleigh(sky));
-  if (f.tree) state.stops.push(decor());
   if (f.gifts) state.stops.push(gifts(sky));
-  if (f.countdown) state.stops.push(countdown(sky));
-}
-
-/** For the app's "Fireworks now" button. */
-export function previewFireworks(): void {
-  const state = current;
-  if (!state) return;
-  const sky = () => (state.sky ??= new Sky(0));
-  celebrate(untilNewYear(new Date()).year, sky, language(), true);
+  if (f.countdown) state.stops.push(countdown(sky, pulse));
 }
 
 /** For the app's "Call the sleigh" button. */
 export function previewSleigh(): void {
   const state = current;
   if (!state) return;
-  const stop = flySleigh(() => (state.sky ??= new Sky(0)), 8);
-  state.stops.push(stop);
+  state.previews.sleigh();
+  state.previews.sleigh = flySleigh(() => (state.sky ??= new Sky(0)), 8);
 }
 
 /** For the app's "Drop a gift" button. */
 export function previewGift(): void {
   const state = current;
   if (!state) return;
-  state.stops.push(dropGift(() => (state.sky ??= new Sky(0))));
+  state.previews.gift();
+  state.previews.gift = dropGift(() => (state.sky ??= new Sky(0)));
 }

@@ -3,7 +3,7 @@
 // storage for the look, one for New Year mode and two for the first-start hint, then it is done. Decision 30.
 
 import { applyAppearance, loadAppearance } from "./appearance";
-import { applyFestive, loadFestive, previewFireworks, previewGift, previewSleigh } from "./festive";
+import { applyFestive, loadFestive, previewGift, previewSleigh } from "./festive";
 import { firstStartHint } from "./hint";
 
 (() => {
@@ -17,7 +17,7 @@ import { firstStartHint } from "./hint";
     if (document.body) applyFestive(festive);
     else addEventListener("DOMContentLoaded", () => applyFestive(festive), { once: true });
   }
-  (window as unknown as { __spotifyAiFestive?: unknown }).__spotifyAiFestive = { apply: applyFestive, fireworks: previewFireworks, sleigh: previewSleigh, gift: previewGift };
+  (window as unknown as { __spotifyAiFestive?: unknown }).__spotifyAiFestive = { apply: applyFestive, sleigh: previewSleigh, gift: previewGift };
   // On the first start only: point at the AI Playlists button.
   firstStartHint();
 })();

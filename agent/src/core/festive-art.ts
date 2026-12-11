@@ -1,30 +1,6 @@
 // Pictures for New Year mode, drawn as SVG so they look the same on every system
 // (emoji differ between Windows, macOS and Linux). No imports, no state.
 
-/** Santa hat with fur trim, pom-pom and a holly sprig. viewBox 100 × 90. */
-export const HAT_SVG =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 90">` +
-  `<defs><linearGradient id="r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4b4b"/><stop offset=".55" stop-color="#d81f26"/><stop offset="1" stop-color="#8e0f16"/></linearGradient>` +
-  `<linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#cfd8e3"/></linearGradient>` +
-  `<radialGradient id="p" cx=".35" cy=".35" r=".7"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d3df"/></radialGradient></defs>` +
-  // The hat: wide at the brim, the tip flops over to the right.
-  `<path d="M12 68C15 42 33 13 60 10c17-2 29 8 30 26l-9 4c-2-9-7-14-15-13-14 2-21 20-22 41z" fill="url(#r)"/>` +
-  `<path d="M44 68c1-21 8-39 22-41 8-1 13 4 15 13" fill="none" stroke="#7a0b12" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>` +
-  `<path d="M24 52c6-18 18-32 32-36" fill="none" stroke="#ff8a8a" stroke-width="3" stroke-linecap="round" opacity=".45"/>` +
-  // Fur trim with soft bumps.
-  `<rect x="4" y="60" width="66" height="20" rx="10" fill="url(#w)"/>` +
-  `<g fill="#fff">${[12, 22, 32, 42, 52, 62].map((x, i) => `<circle cx="${x}" cy="${i % 2 ? 61 : 62}" r="5"/>`).join("")}</g>` +
-  `<g fill="#b9c4d1" opacity=".55">${[10, 26, 40, 56].map((x) => `<circle cx="${x}" cy="76" r="2"/>`).join("")}</g>` +
-  // Pom-pom.
-  `<circle cx="88" cy="42" r="11" fill="url(#p)"/><circle cx="85" cy="38" r="3" fill="#fff"/>` +
-  // Holly: two leaves and three berries.
-  `<path d="M14 62c-6-6-14-4-16 0 4 0 6 3 6 5 3-2 6-1 10-5z" fill="#1f8a3b"/>` +
-  `<path d="M14 62c3-8 12-10 16-7-4 1-5 4-4 6-3-1-7-1-12 1z" fill="#2fa64d"/>` +
-  `<path d="M14 62C10 59 3 59 0 62M14 62c4-3 10-5 15-6" stroke="#145c27" stroke-width="1" fill="none"/>` +
-  `<circle cx="13" cy="64" r="3.4" fill="#e0182d"/><circle cx="18" cy="66" r="3" fill="#c3101f"/><circle cx="9" cy="66.5" r="2.8" fill="#c3101f"/>` +
-  `<circle cx="12" cy="63" r="1" fill="#fff" opacity=".8"/>` +
-  `</svg>`;
-
 /** One reindeer facing right, galloping. Local box 84 × 66. */
 function reindeer(x: number, y: number, delay: number, rudolph: boolean): string {
   const legs = (d: string, from: number, to: number) =>
@@ -83,55 +59,6 @@ export const SLEIGH_SVG =
   `<path d="M2 98c-6 0-8-6-4-9" stroke="url(#sg)" stroke-width="4" fill="none" stroke-linecap="round"/>` +
   `</svg>`;
 
-/** A decorated Christmas tree with blinking lights, a glowing star and gifts. viewBox 110 × 140. */
-export function treeSvg(): string {
-  const light = (x: number, y: number, c: string, d: number) =>
-    `<circle cx="${x}" cy="${y}" r="2.6" fill="${c}"><animate attributeName="opacity" values="1;.25;1" dur="1.6s" begin="${d}s" repeatCount="indefinite"/></circle>`;
-  const lights = [
-    [52, 34, "#ffd23b"], [62, 40, "#ff4b4b"], [44, 44, "#3bb8ff"], [40, 62, "#ffd23b"], [56, 66, "#3bff7a"], [70, 60, "#ff7af2"],
-    [32, 84, "#ff4b4b"], [48, 90, "#ffd23b"], [64, 88, "#3bb8ff"], [78, 82, "#ffd23b"], [26, 102, "#3bff7a"], [86, 100, "#ff4b4b"],
-  ] as const;
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 140">` +
-    `<defs><linearGradient id="t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3aa857"/><stop offset="1" stop-color="#145c2b"/></linearGradient>` +
-    `<radialGradient id="g"><stop offset="0" stop-color="#fff6c2"/><stop offset=".4" stop-color="#ffd23b" stop-opacity=".7"/><stop offset="1" stop-color="#ffd23b" stop-opacity="0"/></radialGradient></defs>` +
-    `<rect x="48" y="110" width="14" height="16" fill="#6b4226"/>` +
-    `<path d="M55 14L80 50H68L90 80H74L100 112H10L36 80H20L42 50H30z" fill="url(#t)"/>` +
-    `<path d="M55 14L30 50h12L20 80h16L10 112h45z" fill="#ffffff" opacity=".07"/>` +
-    // Tinsel.
-    `<path d="M38 48q18 10 34 0M28 78q28 14 54 0M18 108q38 14 74 0" stroke="#f2c14e" stroke-width="2" fill="none" opacity=".9"/>` +
-    // Baubles.
-    `<circle cx="50" cy="56" r="4.5" fill="#e0182d"/><circle cx="68" cy="78" r="5" fill="#2d7fd8"/><circle cx="36" cy="96" r="5" fill="#f2c14e"/><circle cx="74" cy="104" r="4.5" fill="#e0182d"/>` +
-    `<g fill="#fff" opacity=".7"><circle cx="48.5" cy="54.5" r="1.3"/><circle cx="66.5" cy="76.5" r="1.4"/><circle cx="34.5" cy="94.5" r="1.4"/><circle cx="72.5" cy="102.5" r="1.3"/></g>` +
-    lights.map(([x, y, c], i) => light(x, y, c, (i * 0.27) % 1.6)).join("") +
-    // The star with a glow that breathes.
-    `<circle cx="55" cy="12" r="16" fill="url(#g)"><animate attributeName="r" values="12;18;12" dur="2.4s" repeatCount="indefinite"/></circle>` +
-    `<path d="M55 2l3 7 7.5.6-5.7 5 1.8 7.4L55 18l-6.6 4 1.8-7.4-5.7-5L52 9z" fill="#ffd23b" stroke="#c8952f" stroke-width=".8"/>` +
-    // Gifts under the tree.
-    `<rect x="14" y="116" width="26" height="20" rx="2" fill="#d81f26"/><rect x="25" y="116" width="4" height="20" fill="#f2c14e"/><rect x="14" y="123" width="26" height="4" fill="#f2c14e"/>` +
-    `<path d="M27 116c-6-8-12-4-8 0M27 116c6-8 12-4 8 0" stroke="#f2c14e" stroke-width="2" fill="none"/>` +
-    `<rect x="66" y="120" width="30" height="16" rx="2" fill="#2d7fd8"/><rect x="79" y="120" width="4" height="16" fill="#fff"/>` +
-    `<rect x="46" y="126" width="18" height="10" rx="1.5" fill="#2fa64d"/><rect x="54" y="126" width="3" height="10" fill="#ff4b4b"/>` +
-    `</svg>`
-  );
-}
-
-/** A snowman in a scarf and top hat, waving. viewBox 70 × 90. */
-export const SNOWMAN_SVG =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 90">` +
-  `<defs><radialGradient id="s" cx=".38" cy=".35" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c7d3e2"/></radialGradient></defs>` +
-  `<path d="M14 52L2 40" stroke="#6b4226" stroke-width="2.5" stroke-linecap="round"/>` +
-  `<g><animateTransform attributeName="transform" type="rotate" values="0 54 52;-28 54 52;0 54 52" dur="1.1s" repeatCount="indefinite"/>` +
-  `<path d="M54 52L68 38M64 42l5 1M64 42l-1-5" stroke="#6b4226" stroke-width="2.5" stroke-linecap="round" fill="none"/></g>` +
-  `<circle cx="35" cy="70" r="19" fill="url(#s)"/><circle cx="35" cy="44" r="14" fill="url(#s)"/><circle cx="35" cy="22" r="11" fill="url(#s)"/>` +
-  `<g fill="#222"><circle cx="35" cy="40" r="1.6"/><circle cx="35" cy="47" r="1.6"/><circle cx="35" cy="64" r="1.8"/><circle cx="31" cy="19" r="1.5"/><circle cx="39" cy="19" r="1.5"/></g>` +
-  `<path d="M35 23l10 3-10 1z" fill="#ff8a1e"/>` +
-  `<path d="M30 28q5 3 10 0" stroke="#222" stroke-width="1.2" fill="none" stroke-linecap="round"/>` +
-  `<path d="M23 32q12 6 24 0v5q-12 5-24 0z" fill="#d81f26"/><path d="M41 35l4 14-6 1-2-13z" fill="#b5141c"/>` +
-  `<rect x="22" y="10" width="26" height="3.5" rx="1.5" fill="#1c1c1c"/><rect x="26" y="-2" width="18" height="13" rx="1.5" fill="#1c1c1c"/><rect x="26" y="7" width="18" height="2.5" fill="#d81f26"/>` +
-  `<path d="M45 8l3-3 1 4z" fill="#2fa64d"/><circle cx="47" cy="9" r="1.2" fill="#e0182d"/>` +
-  `</svg>`;
-
 /** A gift box hanging from a parachute; the lid is its own group so it can fly off. viewBox 80 × 112. */
 export function giftSvg(box: string, ribbon: string): string {
   return (
@@ -147,82 +74,103 @@ export function giftSvg(box: string, ribbon: string): string {
   );
 }
 
-// ---- The garland: fir branches along swags, with bulbs, baubles and bows ----
+
+// ---- Warm lights: a thin wire along the top of the window with small warm bulbs ----
 
 /** A point on the swag from (x0, y0) to (x1, y0) that sags by `sag` in the middle; t in 0…1. */
 function swag(x0: number, x1: number, y0: number, sag: number, t: number): [number, number] {
   return [x0 + (x1 - x0) * t, y0 + 4 * sag * t * (1 - t)];
 }
 
-/** Pseudo-random numbers that repeat for the same width, so the garland does not change on every resize. */
+/** Pseudo-random numbers that repeat for the same seed, so the pictures do not change on every resize. */
 function random(seed: number): () => number {
   let s = seed >>> 0 || 1;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export interface GarlandPlan {
+export interface LightsPlan {
+  /** The wire and the bulbs. */
   svg: string;
-  /** Where the bulbs are, for the halos drawn over the picture. */
-  bulbs: { x: number; y: number; color: string }[];
+  /** Soft halos around the bulbs and their warm reflection on the top bar (one picture, so it can pulse as a whole). */
+  glow: string;
+  /** Where the bulbs are. */
+  bulbs: { x: number; y: number }[];
 }
 
-/** The whole garland for a window this wide. */
-export function garland(width: number): GarlandPlan {
-  const span = 170, sag = 11, top = 3;
+const WARM = ["#ffd9a0", "#ffc879", "#ffe6c4", "#ffb86b"];
+
+/** The lights for a window this wide. */
+export function warmLights(width: number): LightsPlan {
+  const span = 240, sag = 9, top = 2, per = 6;
   const n = Math.ceil(width / span) + 1;
+  const total = n * span;
   const rnd = random(width);
-  const greens = ["#14472a", "#1d5e35", "#277a43", "#3a9554"];
-  const needles: string[][] = greens.map(() => []);
-  const extras: string[] = [];
-  const bulbs: GarlandPlan["bulbs"] = [];
-  const bulbColors = ["#ff3b3b", "#ffd23b", "#3bff7a", "#3bb8ff", "#ff7af2"];
-  const baubles = ["#e0182d", "#f2c14e", "#2d7fd8", "#c8c8d8"];
+  let wire = "";
+  const bulbs: LightsPlan["bulbs"] = [];
+  let lamps = "", halos = "", glints = "";
   for (let i = 0; i < n; i++) {
     const x0 = i * span, x1 = x0 + span;
-    // Needles: short strokes in every direction along the swag, darker ones first.
-    for (let t = 0; t <= 1; t += 1 / 60) {
-      const [x, y] = swag(x0, x1, top, sag, t);
-      for (let k = 0; k < 5; k++) {
-        const a = rnd() * Math.PI * 2, len = 5 + rnd() * 6;
-        const g = Math.floor(rnd() * greens.length);
-        needles[g]!.push(`M${(x + (rnd() - 0.5) * 4).toFixed(1)} ${(y + (rnd() - 0.5) * 4).toFixed(1)}l${(Math.cos(a) * len).toFixed(1)} ${(Math.sin(a) * len * 0.75).toFixed(1)}`);
-      }
+    const [mx, my] = swag(x0, x1, top, sag, 0.5);
+    wire += `M${x0} ${top}Q${mx} ${(my * 2 - top).toFixed(1)} ${x1} ${top}`;
+    for (let b = 0; b < per; b++) {
+      const [x, y] = swag(x0, x1, top, sag, (b + 0.5) / per);
+      const by = y + 4;
+      const c = WARM[Math.floor(rnd() * WARM.length)]!;
+      bulbs.push({ x, y: by });
+      lamps += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}v2" stroke="#1d1a17" stroke-width="1.2"/>` +
+        `<circle cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" r="2" fill="${c}"/><circle cx="${(x - 0.6).toFixed(1)}" cy="${(by - 0.6).toFixed(1)}" r=".7" fill="#fff" opacity=".85"/>`;
+      halos += `<circle cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="url(#h)"/>`;
+      // The light falls on the top bar a little below the bulb.
+      glints += `<ellipse cx="${x.toFixed(1)}" cy="${(by + 22).toFixed(1)}" rx="26" ry="12" fill="url(#r)"/>`;
     }
-    // Bulbs hang just under the branches.
-    for (let b = 1; b <= 4; b++) {
-      const [x, y] = swag(x0, x1, top, sag, b / 5);
-      const color = bulbColors[(i * 4 + b) % bulbColors.length]!;
-      bulbs.push({ x, y: y + 8, color });
-      extras.push(
-        `<rect x="${(x - 2.5).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="5" height="4" rx="1" fill="#2b2b2b"/>` +
-          `<ellipse cx="${x.toFixed(1)}" cy="${(y + 10).toFixed(1)}" rx="4" ry="5.5" fill="${color}"/>` +
-          `<ellipse cx="${(x - 1.3).toFixed(1)}" cy="${(y + 8.5).toFixed(1)}" rx="1.2" ry="2" fill="#fff" opacity=".7"/>`,
-      );
-    }
-    // A small bauble at the lowest point of every other swag (more would hang over the search field).
-    if (i % 2 === 0) {
-      const [bx, by] = swag(x0, x1, top, sag, 0.5);
-      const c = baubles[(i / 2) % baubles.length]!;
-      extras.push(
-        `<path d="M${bx} ${by}v5" stroke="#c8952f" stroke-width="1"/><rect x="${bx - 2}" y="${by + 4}" width="4" height="3" rx="1" fill="#c8952f"/>` +
-          `<circle cx="${bx}" cy="${by + 13}" r="6.5" fill="${c}"/><circle cx="${bx}" cy="${by + 13}" r="6.5" fill="url(#sai-bshade)"/>` +
-          `<ellipse cx="${bx - 2}" cy="${by + 10.5}" rx="1.8" ry="2.6" fill="#fff" opacity=".55"/>`,
-      );
-    }
-    // A golden bow where two swags meet.
-    extras.push(
-      `<g transform="translate(${x0} ${top + 1})"><path d="M0 0c-9-8-15-2-11 3 3 3 8 1 11-3zM0 0c9-8 15-2 11 3-3 3-8 1-11-3z" fill="#e8b84a" stroke="#a67a22" stroke-width=".8"/>` +
-        `<path d="M0 0l-5 14M0 0l5 14" stroke="#e8b84a" stroke-width="3" stroke-linecap="round"/><circle r="3" fill="#c8952f"/></g>`,
-    );
   }
-  const total = n * span;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="56" viewBox="0 0 ${total} 56">` +
-    `<defs><radialGradient id="sai-bshade" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".25"/><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".4"/></radialGradient></defs>` +
-    `<g stroke-linecap="round" stroke-width="1.6" fill="none">${needles.map((d, g) => `<path d="${d.join("")}" stroke="${greens[g]}"/>`).join("")}</g>` +
-    extras.join("") +
-    `</svg>`;
-  return { svg, bulbs };
+  const head = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${h}" viewBox="0 0 ${total} ${h}">`;
+  const svg = head(24) + `<path d="${wire}" stroke="#14110e" stroke-opacity=".85" stroke-width="1" fill="none"/>` + lamps + `</svg>`;
+  const glow =
+    head(64) +
+    `<defs><radialGradient id="h"><stop offset="0" stop-color="#ffd59a" stop-opacity=".75"/><stop offset=".35" stop-color="#ffbf73" stop-opacity=".28"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".11"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
+    glints + halos + `</svg>`;
+  return { svg, glow, bulbs };
+}
+
+// ---- Frost: ice crystals growing from a corner of the window ----
+
+/** Frost for the top-left corner (the others are mirrored copies). size × size. */
+export function frostSvg(size: number): string {
+  const rnd = random(size * 7 + 3);
+  let d = "";
+  // A fern of ice: a stem with side branches at 60°, and smaller branches on those.
+  const fern = (x: number, y: number, a: number, len: number, depth: number) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+    d += `M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
+    if (depth <= 0 || len < 5) return;
+    const steps = 3 + Math.floor(rnd() * 3);
+    for (let k = 1; k <= steps; k++) {
+      const t = k / (steps + 1);
+      const px = x + (x2 - x) * t, py = y + (y2 - y) * t;
+      const side = len * (0.42 - t * 0.25);
+      fern(px, py, a - 1.05 + (rnd() - 0.5) * 0.2, side, depth - 1);
+      fern(px, py, a + 1.05 + (rnd() - 0.5) * 0.2, side, depth - 1);
+    }
+  };
+  // Ferns grow inwards from the two edges and from the corner itself.
+  for (let i = 0; i < 9; i++) {
+    const along = rnd() * size * 0.75;
+    const len = size * (0.12 + rnd() * 0.18) * (1 - along / size);
+    if (i % 3 === 0) fern(0, 0, Math.PI / 4 + (rnd() - 0.5) * 0.9, size * (0.18 + rnd() * 0.16), 2);
+    else if (i % 3 === 1) fern(along, 0, Math.PI / 2 + (rnd() - 0.5) * 0.7, len, 2);
+    else fern(0, along, (rnd() - 0.5) * 0.7, len, 2);
+  }
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
+    `<defs><radialGradient id="f" cx="0" cy="0" r="1"><stop offset="0" stop-color="#eaf4ff" stop-opacity=".34"/><stop offset=".45" stop-color="#dbeaff" stop-opacity=".1"/><stop offset="1" stop-color="#dbeaff" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="m" cx="0" cy="0" r="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
+    `<mask id="k"><rect width="${size}" height="${size}" fill="url(#m)"/></mask></defs>` +
+    `<rect width="${size}" height="${size}" fill="url(#f)"/>` +
+    `<path d="${d}" mask="url(#k)" stroke="#f2f8ff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round" fill="none"/>` +
+    `</svg>`
+  );
 }
 
 // ---- Predictions inside the gifts ----
