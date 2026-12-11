@@ -605,7 +605,8 @@ function beat(l: Lights): () => void {
   const player = () => spicetify()?.Player;
   const load = async () => {
     const p = player();
-    const u: string = p?.data?.item?.uri ?? p?.data?.track?.uri ?? "";
+    let u = "";
+    try { u = String(p?.data?.item?.uri ?? p?.data?.track?.uri ?? ""); } catch { /* player not ready */ }
     if (!u || u === uri) return;
     uri = u;
     beats = [];
@@ -622,10 +623,14 @@ function beat(l: Lights): () => void {
     clearTimeout(timer);
     if (stopped) return;
     const p = player();
-    const playing = typeof p?.isPlaying === "function" && !!p.isPlaying();
+    // Right after Spotify starts its player is there but not ready, and reading it throws.
+    let playing = false, pos = 0;
+    try {
+      playing = typeof p?.isPlaying === "function" && !!p.isPlaying();
+      pos = playing && typeof p?.getProgress === "function" ? Number(p.getProgress()) || 0 : 0;
+    } catch { playing = false; }
     l.breathe(playing && !beats.length);
-    if (!playing || !beats.length || document.hidden || typeof p?.getProgress !== "function") { timer = setTimeout(schedule, 1000); return; }
-    const pos = Number(p.getProgress()) || 0;
+    if (!playing || !beats.length || document.hidden) { timer = setTimeout(schedule, 1000); return; }
     // Never the same beat twice: after a beat fires, the next one must come after it.
     const i = nextBeat(beats, Math.max(pos - 20, firedAt));
     const next = beats[i];
@@ -641,7 +646,7 @@ function beat(l: Lights): () => void {
   const song = () => { void load().then(schedule); };
   const stopSong = onPlayer("songchange", song);
   const first = setTimeout(song, 1500);
-  schedule();
+  timer = setTimeout(schedule, 1000);
   return () => { stopped = true; clearTimeout(timer); clearTimeout(first); stopSong(); l.breathe(false); };
 }
 
@@ -871,18 +876,31 @@ export function applyFestive(f: Festive | null): void {
     if (on !== immersive()) document.documentElement.toggleAttribute("data-sai-immersive", on);
   }, 400);
   state.stops.push(() => { clearInterval(watch); document.documentElement.removeAttribute("data-sai-immersive"); });
-  if (f.snow > 0) sky().setLevel(f.snow);
+  // Each part starts on its own: one that fails (Spotify changed something) leaves the rest working.
+  const start = (on: boolean, part: () => (() => void) | void) => {
+    if (!on) return;
+    try {
+      const stop = part();
+      if (stop) state.stops.push(stop);
+    } catch (e) {
+      console.warn("[spotify-ai] New Year mode:", e);
+    }
+  };
   let pulse = (_: number) => {};
-  if (f.lights) {
+  start(f.snow > 0, () => void sky().setLevel(f.snow));
+  start(f.lights, () => {
     const l = lights();
-    state.stops.push(l.stop);
     pulse = l.pulse;
-    if (f.pulse) state.stops.push(beat(l));
-  }
-  if (f.frost) state.stops.push(frost());
-  if (f.sleigh) state.stops.push(sleigh(sky));
-  if (f.gifts) state.stops.push(gifts(sky));
-  if (f.countdown) state.stops.push(countdown(sky, pulse));
+    if (f.pulse) {
+      const stopBeat = beat(l);
+      return () => { stopBeat(); l.stop(); };
+    }
+    return l.stop;
+  });
+  start(f.frost, frost);
+  start(f.sleigh, () => sleigh(sky));
+  start(f.gifts, () => gifts(sky));
+  start(f.countdown, () => countdown(sky, pulse));
 }
 
 /** For the app's "Call the sleigh" button. */
