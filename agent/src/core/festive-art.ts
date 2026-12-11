@@ -89,7 +89,7 @@ function random(seed: number): () => number {
 }
 
 export interface LightsPlan {
-  /** The wire and the bulbs. */
+  /** The bulbs. */
   svg: string;
   /** Soft halos around the bulbs and their warm reflection on the top bar (one picture, so it can pulse as a whole). */
   glow: string;
@@ -97,80 +97,42 @@ export interface LightsPlan {
   bulbs: { x: number; y: number }[];
 }
 
-const WARM = ["#ffd9a0", "#ffc879", "#ffe6c4", "#ffb86b"];
+const WARM = ["#ffd9a0", "#ffc879", "#ffe6c4", "#ffb86b", "#ffd08f"];
 
-/** The lights for a window this wide. */
+/**
+ * Separate small lights along the top, no wire: they follow a gentle, invisible sag, but
+ * every bulb is a little off its place, its own size, warmth and brightness, and the gaps
+ * between them differ, so it looks hung by hand rather than drawn with a ruler.
+ */
 export function warmLights(width: number): LightsPlan {
-  const span = 240, sag = 9, top = 2, per = 6;
-  const n = Math.ceil(width / span) + 1;
-  const total = n * span;
+  const span = 260, sag = 8, top = 5;
   const rnd = random(width);
-  let wire = "";
   const bulbs: LightsPlan["bulbs"] = [];
   let lamps = "", halos = "", glints = "";
-  for (let i = 0; i < n; i++) {
-    const x0 = i * span, x1 = x0 + span;
-    const [mx, my] = swag(x0, x1, top, sag, 0.5);
-    wire += `M${x0} ${top}Q${mx} ${(my * 2 - top).toFixed(1)} ${x1} ${top}`;
-    for (let b = 0; b < per; b++) {
-      const [x, y] = swag(x0, x1, top, sag, (b + 0.5) / per);
-      const by = y + 4;
-      const c = WARM[Math.floor(rnd() * WARM.length)]!;
-      bulbs.push({ x, y: by });
-      lamps += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}v2" stroke="#1d1a17" stroke-width="1.2"/>` +
-        `<circle cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" r="2" fill="${c}"/><circle cx="${(x - 0.6).toFixed(1)}" cy="${(by - 0.6).toFixed(1)}" r=".7" fill="#fff" opacity=".85"/>`;
-      halos += `<circle cx="${x.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="url(#h)"/>`;
-      // The light falls on the top bar a little below the bulb.
-      glints += `<ellipse cx="${x.toFixed(1)}" cy="${(by + 22).toFixed(1)}" rx="26" ry="12" fill="url(#r)"/>`;
-    }
+  const f = (v: number) => v.toFixed(1);
+  for (let x = 6 + rnd() * 10; x < width + 20; x += 30 + rnd() * 16) {
+    const t = (x % span) / span;
+    const [, base] = swag(0, span, top, sag, t);
+    const y = base + (rnd() - 0.5) * 4;
+    const bx = x + (rnd() - 0.5) * 4;
+    const r = 1.5 + rnd() * 0.9;
+    const c = WARM[Math.floor(rnd() * WARM.length)]!;
+    const bright = 0.7 + rnd() * 0.3;
+    bulbs.push({ x: bx, y });
+    lamps += `<circle cx="${f(bx)}" cy="${f(y)}" r="${f(r)}" fill="${c}" opacity="${bright.toFixed(2)}"/><circle cx="${f(bx - r * 0.3)}" cy="${f(y - r * 0.3)}" r="${f(r * 0.35)}" fill="#fff" opacity=".8"/>`;
+    halos += `<circle cx="${f(bx)}" cy="${f(y)}" r="${f(8 + r * 3 * bright)}" fill="url(#h)" opacity="${bright.toFixed(2)}"/>`;
+    // The light falls on the top bar a little below the bulb.
+    glints += `<ellipse cx="${f(bx)}" cy="${f(y + 20 + rnd() * 4)}" rx="${f(20 + rnd() * 10)}" ry="${f(9 + rnd() * 4)}" fill="url(#r)"/>`;
   }
+  const total = Math.ceil(width + 40);
   const head = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${h}" viewBox="0 0 ${total} ${h}">`;
-  const svg = head(24) + `<path d="${wire}" stroke="#14110e" stroke-opacity=".85" stroke-width="1" fill="none"/>` + lamps + `</svg>`;
+  const svg = head(24) + lamps + `</svg>`;
   const glow =
     head(64) +
-    `<defs><radialGradient id="h"><stop offset="0" stop-color="#ffd59a" stop-opacity=".75"/><stop offset=".35" stop-color="#ffbf73" stop-opacity=".28"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".11"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
+    `<defs><radialGradient id="h"><stop offset="0" stop-color="#ffd59a" stop-opacity=".7"/><stop offset=".35" stop-color="#ffbf73" stop-opacity=".25"/><stop offset="1" stop-color="#ffb060" stop-opacity="0"/></radialGradient>` +
+    `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".1"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
     glints + halos + `</svg>`;
   return { svg, glow, bulbs };
-}
-
-// ---- Frost: ice crystals growing from a corner of the window ----
-
-/** Frost for the top-left corner (the others are mirrored copies). size × size. */
-export function frostSvg(size: number): string {
-  const rnd = random(size * 7 + 3);
-  let d = "";
-  // A fern of ice: a stem with side branches at 60°, and smaller branches on those.
-  const fern = (x: number, y: number, a: number, len: number, depth: number) => {
-    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
-    d += `M${x.toFixed(1)} ${y.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`;
-    if (depth <= 0 || len < 5) return;
-    const steps = 3 + Math.floor(rnd() * 3);
-    for (let k = 1; k <= steps; k++) {
-      const t = k / (steps + 1);
-      const px = x + (x2 - x) * t, py = y + (y2 - y) * t;
-      const side = len * (0.42 - t * 0.25);
-      fern(px, py, a - 1.05 + (rnd() - 0.5) * 0.2, side, depth - 1);
-      fern(px, py, a + 1.05 + (rnd() - 0.5) * 0.2, side, depth - 1);
-    }
-  };
-  // Ferns grow inwards from the two edges and from the corner itself.
-  for (let i = 0; i < 9; i++) {
-    const along = rnd() * size * 0.75;
-    const len = size * (0.12 + rnd() * 0.18) * (1 - along / size);
-    if (i % 3 === 0) fern(0, 0, Math.PI / 4 + (rnd() - 0.5) * 0.9, size * (0.18 + rnd() * 0.16), 2);
-    else if (i % 3 === 1) fern(along, 0, Math.PI / 2 + (rnd() - 0.5) * 0.7, len, 2);
-    else fern(0, along, (rnd() - 0.5) * 0.7, len, 2);
-  }
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
-    `<defs><radialGradient id="f" cx="0" cy="0" r="1"><stop offset="0" stop-color="#eaf4ff" stop-opacity=".34"/><stop offset=".45" stop-color="#dbeaff" stop-opacity=".1"/><stop offset="1" stop-color="#dbeaff" stop-opacity="0"/></radialGradient>` +
-    `<radialGradient id="m" cx="0" cy="0" r="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>` +
-    `<mask id="k"><rect width="${size}" height="${size}" fill="url(#m)"/></mask></defs>` +
-    `<rect width="${size}" height="${size}" fill="url(#f)"/>` +
-    `<path d="${d}" mask="url(#k)" stroke="#f2f8ff" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round" fill="none"/>` +
-    `</svg>`
-  );
 }
 
 // ---- Predictions inside the gifts ----

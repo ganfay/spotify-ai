@@ -1,8 +1,9 @@
 // New Year mode: the countdown maths and the top-bar text.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { frostSvg, warmLights } from "../src/core/festive-art";
-import { beatsOf, chipText, chipTitle, nextBeat, sleighAllowed, untilNewYear } from "../src/core/festive";
+import { warmLights } from "../src/core/festive-art";
+import { hatPath, restChain, stepChain } from "../src/core/festive-hat";
+import { beatsOf, chipText, chipTitle, giftFall, nextBeat, sleighAllowed, untilNewYear } from "../src/core/festive";
 
 test("time until New Year", () => {
   const left = untilNewYear(new Date(2026, 11, 11, 20, 30, 15));
@@ -64,13 +65,49 @@ test("the sleigh flies at most twice a day", () => {
   assert.equal(sleighAllowed(day, store), true);
 });
 
-test("lights and frost pictures", () => {
+test("lights: separate bulbs, uneven, the same for the same width", () => {
   const plan = warmLights(1280);
-  assert.ok(plan.bulbs.length >= 1280 / 40);
+  assert.ok(plan.bulbs.length >= 1280 / 50 && plan.bulbs.length <= 1280 / 28);
   assert.ok(plan.bulbs.every((b) => b.y > 0 && b.y < 24));
-  assert.match(plan.svg, /^<svg[^>]+width="\d+" height="24"/);
-  assert.equal(warmLights(1280).svg, plan.svg); // the same width draws the same picture
-  const frost = frostSvg(240);
-  assert.match(frost, /^<svg[^>]+width="240"/);
-  assert.ok(frost.length < 120_000, `frost is ${frost.length} characters`);
+  assert.doesNotMatch(plan.svg, /<path/); // no wire
+  const gaps = plan.bulbs.slice(1).map((b, i) => Math.round(b.x - plan.bulbs[i]!.x));
+  assert.ok(new Set(gaps).size > 5, "the gaps differ");
+  assert.equal(warmLights(1280).svg, plan.svg);
+});
+
+test("hat physics: still at rest, swings after a jolt and settles", () => {
+  const pts = restChain();
+  assert.ok(stepChain(pts, { x: 0, y: 0 }) < 1e-9);
+  const tip = () => pts[pts.length - 1]!;
+  const rest = { ...tip() };
+  stepChain(pts, { x: 10, y: 0 }); // the hat moved right: the tip lags behind
+  assert.ok(tip().x < rest.x);
+  let swung = false;
+  for (let i = 0; i < 40; i++) { stepChain(pts, { x: 0, y: 0 }); if (tip().x > rest.x + 0.5) swung = true; }
+  assert.ok(swung, "it overshoots");
+  for (let i = 0; i < 600; i++) stepChain(pts, { x: 0, y: 0 });
+  assert.ok(Math.abs(tip().x - rest.x) < 0.5 && Math.abs(tip().y - rest.y) < 0.5, "and settles");
+  // Links keep their length, so the hat never stretches.
+  for (let i = 0; i < 30; i++) stepChain(pts, { x: 14, y: -14 });
+  for (let i = 1; i < pts.length; i++) {
+    const d = Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);
+    assert.ok(d > 10 && d < 40, `link ${i} is ${d}`);
+  }
+  assert.match(hatPath(restChain()), /^M[-\d.]+ [-\d.]+(C[-\d. ]+)+Z$/);
+});
+
+test("gift fall: smooth, ends on the floor hanging straight", () => {
+  const frames = giftFall(500, 700, 10, 0.3);
+  const parse = (k: Keyframe) => (k.transform as string).match(/-?[\d.]+/g)!.map(Number);
+  const last = parse(frames[frames.length - 1]!);
+  assert.equal(last[1], 700);
+  assert.ok(Math.abs(last[2]!) < 0.01, "upright when it lands");
+  assert.equal(frames[frames.length - 1]!.offset, 1);
+  // No jumps between neighbouring frames (that was the jerk).
+  for (let i = 1; i < frames.length; i++) {
+    const a = parse(frames[i - 1]!), b = parse(frames[i]!);
+    assert.ok(Math.abs(b[0]! - a[0]!) < 3 && Math.abs(b[2]! - a[2]!) < 4, `frame ${i}`);
+  }
+  const angles = frames.map((k) => parse(k)[2]!);
+  assert.ok(Math.max(...angles) > 2 && Math.min(...angles) < -2, "it swings both ways on the way down");
 });
