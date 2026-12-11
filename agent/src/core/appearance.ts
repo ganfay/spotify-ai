@@ -97,7 +97,8 @@ export function applyAppearance(look: Appearance | null): void {
     root.style.setProperty("--sai-on-accent", lum > 0.18 ? "#000" : "#fff");
   }
   const gradient = look.gradient;
-  if (gradient && gradient.colors.length >= 2 && gradient.colors.every((c) => HEX.test(c))) {
+  const gradientOn = !!gradient && Array.isArray(gradient.colors) && gradient.colors.length >= 2 && gradient.colors.every((c) => HEX.test(c));
+  if (gradient && gradientOn) {
     const strength = Math.max(0, Math.min(1, Number(gradient.intensity) || 0));
     root.style.setProperty("--sai-gradient", `linear-gradient(${Number(gradient.angle) || 0}deg, ${gradient.colors.map((c) => `#${c}`).join(", ")})`);
     // The gradient is painted behind everything and the big panels become see-through
@@ -115,7 +116,7 @@ export function applyAppearance(look: Appearance | null): void {
   if (photo && photo.startsWith("data:image/") && !/["'()\\\s]/.test(photo)) {
     root.style.setProperty("--sai-cover", `url(${photo})`);
     root.setAttribute("data-sai-photo", "on");
-    if (!gradient) {
+    if (!gradientOn) {
       const strength = Math.max(0, Math.min(1, Number(look.photo!.strength) || 0));
       root.style.setProperty("--sai-panel", Math.max(0.2, 1 - strength * 0.8).toFixed(2));
     }
