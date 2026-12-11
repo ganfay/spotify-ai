@@ -6,7 +6,7 @@
 // No imports from the app: this file ends up in the code that runs at every start.
 
 import { bulbSvg, giftSvg, PREDICTIONS, SLEIGH_SVG, warmLights, type Bulb } from "./festive-art";
-import { frost, FROST_STYLE } from "./festive-frost";
+import { frost, FROST_STYLE, GLASS_CARDS } from "./festive-frost";
 import { HAT_STYLE, hats } from "./festive-hat";
 
 export const FESTIVE_KEY = "spotify-ai:festive";
@@ -560,8 +560,7 @@ const STYLE = `
 #sai-festive-lights .glow{opacity:.7}
 #sai-festive-lights .glow.breathe{animation:sai-breathe 3.2s ease-in-out infinite}
 #sai-festive-lights i{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:radial-gradient(circle,#fffaf0 0,#ffd08a88 30%,transparent 70%);opacity:0;animation:sai-twinkle var(--t,6s) ease-in-out infinite both;animation-delay:var(--d)}
-#sai-festive-sheen{position:fixed;inset:0;pointer-events:none;z-index:2147482997;opacity:.75}
-#sai-festive-sheen div{position:absolute;background:radial-gradient(ellipse 55% 80px at 50% 0,#ffc98c14,transparent),linear-gradient(#ffd6a20c,transparent 28px);box-shadow:inset 0 1px 0 #ffd9a833}
+.sai-sheen{position:absolute;left:0;top:0;right:0;height:160px;pointer-events:none;opacity:.75;border-radius:inherit;transition:opacity .6s;background:radial-gradient(ellipse 55% 80px at 50% 0,#ffc98c14,transparent),linear-gradient(#ffd6a20c,transparent 28px);box-shadow:inset 0 1px 0 #ffd9a833}
 @keyframes sai-twinkle{0%,70%,100%{opacity:0}80%{opacity:.9}}
 @keyframes sai-breathe{0%,100%{opacity:.45}50%{opacity:.85}}
 #sai-festive-chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;margin:0 6px;border-radius:14px;white-space:nowrap;font:600 13px/1 var(--encore-body-font-stack,system-ui,sans-serif);color:#fff6e8;background:#ffffff10;border:1px solid #ffffff1c;font-variant-numeric:tabular-nums;cursor:default;flex:none;-webkit-app-region:no-drag}
@@ -579,8 +578,8 @@ const STYLE = `
 #sai-festive-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483003;pointer-events:none;text-align:center;font:900 64px/1.1 var(--encore-title-font-stack,system-ui,sans-serif);color:#fff8ea;text-shadow:0 0 18px #ffc96b,0 4px 18px #000c;animation:sai-pop .6s cubic-bezier(.2,1.6,.4,1) both}
 #sai-festive-banner small{display:block;font-size:22px;font-weight:700;margin-top:10px;opacity:.9}
 @keyframes sai-pop{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
-#sai-festive-lights,#sai-festive-sheen{transition:opacity .6s}
-html[data-sai-immersive] :is(#sai-festive-lights,#sai-festive-sheen){opacity:0!important}
+#sai-festive-lights{transition:opacity .6s}
+html[data-sai-immersive] :is(#sai-festive-lights,.sai-sheen){opacity:0!important}
 @media (prefers-reduced-motion: reduce){#sai-festive-lights i,#sai-festive-lights .glow,.sai-festive-gift.landed svg{animation:none}}
 ` + HAT_STYLE + FROST_STYLE;
 
@@ -614,18 +613,15 @@ function lights(): Lights {
   glow.alt = "";
   const garland = document.createElement("img");
   garland.alt = "";
-  // The warm light also falls on the top edges of the glass panels below.
-  const sheen = document.createElement("div");
-  sheen.id = "sai-festive-sheen";
-  const PANELS = [".Root__nav-bar", ".Root__main-view", ".Root__right-sidebar"];
-  const panes = PANELS.map(() => sheen.appendChild(document.createElement("div")));
+  // The warm light also falls on the top edges of the glass cards below: a layer inside each
+  // card (so it has the card's shape and hides with it); they pulse together.
+  const panes = GLASS_CARDS.map(() => { const d = document.createElement("div"); d.className = "sai-sheen"; return d; });
   const fit = () => {
-    PANELS.forEach((sel, i) => {
-      const el = document.querySelector(sel);
-      const r = el?.getBoundingClientRect();
+    GLASS_CARDS.forEach((sel, i) => {
+      const card = document.querySelector(sel);
       const pane = panes[i]!;
-      if (!el || !r || r.width < 60 || r.height < 60) { pane.style.display = "none"; return; }
-      Object.assign(pane.style, { display: "", left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${Math.min(r.height, 160)}px`, borderRadius: getComputedStyle(el).borderRadius });
+      if (!card) { pane.remove(); return; }
+      if (pane.parentElement !== card) card.appendChild(pane);
     });
   };
   const fitTimer = setInterval(fit, 1000);
@@ -725,7 +721,7 @@ function lights(): Lights {
   draw();
   addEventListener("resize", draw, { passive: true });
   addEventListener("mousemove", onMove, { passive: true });
-  document.body.append(sheen, root);
+  document.body.append(root);
   let lastPulse = 0;
   return {
     stop: () => {
@@ -735,7 +731,7 @@ function lights(): Lights {
       removeEventListener("mousemove", onMove);
       clearInterval(fitTimer);
       root.remove();
-      sheen.remove();
+      for (const p of panes) p.remove();
     },
     // One opacity animation on one picture: it runs on the GPU, nothing is redrawn.
     pulse: (strength) => {
@@ -745,7 +741,7 @@ function lights(): Lights {
       const peak = Math.min(1, 0.72 + strength * 0.28);
       const ease = { duration: 420, easing: "cubic-bezier(.2,.7,.3,1)" };
       glow.animate?.([{ opacity: peak }, { opacity: 0.6 }], ease);
-      sheen.animate?.([{ opacity: 0.75 + strength * 0.25 }, { opacity: 0.75 }], ease);
+      for (const p of panes) p.animate?.([{ opacity: 0.75 + strength * 0.25 }, { opacity: 0.75 }], ease);
       // A strong beat gives every bulb a little nudge, each its own way.
       if (strength > 0.75) {
         for (const s of swings) s.speed += (Math.random() - 0.5) * 14 * strength;
