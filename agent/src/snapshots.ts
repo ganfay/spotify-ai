@@ -33,8 +33,22 @@ function load(): Snapshot[] {
   }
 }
 
+/**
+ * Saves the list. When local storage is full (it is shared with Spotify, chats and the
+ * background picture), the oldest undo points give way to the newest one; only when even
+ * the newest alone does not fit does it throw, so no change is made without an undo point.
+ */
 function store(all: Snapshot[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(all.slice(-MAX_SNAPSHOTS)));
+  let keep = all.slice(-MAX_SNAPSHOTS);
+  for (;;) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(keep));
+      return;
+    } catch (error) {
+      if (keep.length <= 1) throw error;
+      keep = keep.slice(1);
+    }
+  }
 }
 
 export function listSnapshots(playlistUri?: string): Snapshot[] {
