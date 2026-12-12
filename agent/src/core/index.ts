@@ -6,6 +6,7 @@
 import { applyAppearance, loadAppearance } from "./appearance";
 import { applyFestive, loadFestive, previewGift, previewSleigh } from "./festive";
 import { firstStartHint } from "./hint";
+import { stageButton } from "./stage";
 import { boot, startUpdater } from "./update";
 
 // A newer version downloaded from a release runs instead of this one (src/core/update.ts).
@@ -23,6 +24,10 @@ boot(() => {
     if (document.body) festiveOn();
     else addEventListener("DOMContentLoaded", festiveOn, { once: true });
   }
+  // Stage mode: a button in the top bar; the view itself is built only when opened.
+  const stage = () => { try { stageButton(); } catch (e) { console.warn("[spotify-ai] stage mode:", e); } };
+  if (document.head) stage();
+  else addEventListener("DOMContentLoaded", stage, { once: true });
   // On the first start only: point at the AI Playlists button.
   firstStartHint();
   // Now and then: is there a new release?

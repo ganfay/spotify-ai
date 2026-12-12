@@ -345,7 +345,7 @@ class Sky {
     // A new song: snow bursts out of its cover.
     const songchange = () => {
       const cover = document.querySelector(".main-nowPlayingWidget-coverArt")?.getBoundingClientRect();
-      if (cover && this.wanted && !reduced()) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
+      if (cover && this.wanted && !reduced() && !immersive()) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
     };
     this.stops.push(onPlayer("songchange", songchange));
     this.wake();
@@ -1259,9 +1259,10 @@ export function applyFestive(f: Festive | null): void {
   current = state;
   const sky = () => (state.sky ??= new Sky(0));
   // When Spotify hides its controls (lyrics or full screen, a few seconds without the mouse),
-  // everything that hangs on them hides too; only the snow stays.
+  // or stage mode covers them (src/core/stage.ts), everything that hangs on them hides too;
+  // only the snow stays.
   const watch = setInterval(() => {
-    const on = !!document.querySelector(".Root__cinema-view--controls-hidden");
+    const on = !!document.querySelector(".Root__cinema-view--controls-hidden") || document.documentElement.hasAttribute("data-sai-stage");
     if (on !== immersive()) document.documentElement.toggleAttribute("data-sai-immersive", on);
   }, 400);
   state.stops.push(() => { clearInterval(watch); document.documentElement.removeAttribute("data-sai-immersive"); });
