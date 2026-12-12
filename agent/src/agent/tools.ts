@@ -5,7 +5,9 @@
 // playlist are "t1", "t2", … (their position). Short ids save tokens and an
 // invented id is caught here instead of reaching Spotify.
 
+import { language, t } from "../app/i18n";
 import { findDuplicates } from "../features/duplicates";
+import { filterByLanguage, normalizeCode, type UnsureWhy } from "../features/language";
 import type { Playlist, Track } from "../spotify/types";
 import type { Proposal, ProposedTrack, SpotifyPort } from "./proposals";
 
@@ -49,6 +51,25 @@ export const TOOL_DECLARATIONS: ToolSpec[] = [
         offset: { type: "integer" },
       },
       required: ["playlist_id", "fields"],
+    },
+  },
+  {
+    name: "filter_by_language",
+    description:
+      "Build a NEW playlist from a playlist without the tracks in the given languages, with exact rules: " +
+      "Spotify's language code of every track, checked against the artist's other tracks and the letters of the title. " +
+      "Every other language stays (instrumental tracks too). Doubtful tracks are shown to the user unticked with a reason. " +
+      "Use this for ANY request to remove or leave out a language (\"without Russian\", \"clean English and Ukrainian\"); " +
+      "it reads the tracks itself, so do not call get_tracks or get_track_data first. Nothing is created until the user approves.",
+    parameters: {
+      type: "object",
+      properties: {
+        playlist_id: { type: "string" },
+        exclude_languages: { type: "array", items: { type: "string" }, description: "ISO 639-1 codes to leave out, e.g. [\"ru\"] or [\"en\", \"uk\"]" },
+        name: { type: "string", description: "Name of the new playlist" },
+        summary: { type: "string", description: "One sentence for the user, in the user's language." },
+      },
+      required: ["playlist_id", "exclude_languages", "name", "summary"],
     },
   },
   {
@@ -214,6 +235,7 @@ export class Toolbox {
         case "get_tracks": return await this.getTracks(args);
         case "get_track_data": return await this.getTrackData(args);
         case "find_duplicates": return await this.findDuplicates(args);
+        case "filter_by_language": return await this.filterByLanguage(args);
         case "recommend_tracks": return await this.recommendTracks(args);
         case "search_tracks": return await this.searchTracks(args);
         case "propose_additions": return await this.proposeAdditions(args);
@@ -315,6 +337,28 @@ export class Toolbox {
       playlist: playlist.name, total: tracks.length, offset, returned: page.length, has_more: more,
       ...(more ? { next: `Call get_track_data again with offset ${offset + page.length} — ${tracks.length - offset - page.length} tracks are not read yet.` } : {}),
       tracks: lines.join("\n"),
+    };
+  }
+
+  private async filterByLanguage(args: Args): Promise<Result> {
+    const { playlist: source, tracks } = await this.playlist(args.playlist_id);
+    const exclude = (Array.isArray(args.exclude_languages) ? args.exclude_languages : []).map((c) => normalizeCode(String(c))).filter((c) => c && c !== "zxx");
+    if (exclude.length === 0) return { error: "exclude_languages must hold ISO 639-1 codes, e.g. [\"ru\"]." };
+    const name = String(args.name ?? "").trim();
+    if (!name) return { error: "name is required." };
+    const facts = await this.spotify.getTrackData(tracks.map((t) => t.uri), ["language"], (done, total) => this.notify(tracks.length - (total - done), tracks.length));
+    const verdicts = filterByLanguage(tracks, (uri) => facts.get(uri)?.language, exclude);
+    this.markShown(source.uri, tracks.length);
+    const unsure: ProposedTrack[] = verdicts.filter((v) => v.decision === "unsure").map((v) => ({ track: v.track, reason: languageReason(v.code, v.why!), selected: false }));
+    const keep: ProposedTrack[] = verdicts.filter((v) => v.decision === "keep").map((v) => ({ track: v.track, reason: "", selected: true }));
+    const dropped = verdicts.length - keep.length - unsure.length;
+    if (keep.length + unsure.length === 0) return { error: `Every track is in ${exclude.join(", ")}; there is nothing to put into a new playlist.` };
+    const id = this.newId();
+    // Doubtful tracks first and unticked, as in propose_new_playlist: the user decides.
+    this.proposals.push({ id, kind: "new_playlist", source, name, description: String(args.description ?? ""), summary: String(args.summary ?? ""), tracks: [...unsure, ...keep] });
+    return {
+      ok: true, proposal_id: id, excluded: exclude, tracks_in_playlist: keep.length, left_out: dropped, unsure_for_user: unsure.length,
+      note: "Shown to the user for approval. Nothing has been created yet. Do not list tracks; tell the user to check the unsure ones.",
     };
   }
 
@@ -478,4 +522,20 @@ export class Toolbox {
       note: leftOut > 0 ? "Some tracks are in no group. Call propose_split again with all tracks if that was not intended." : "Shown to the user for approval.",
     };
   }
+}
+
+/** A language code as a word in the interface language: "ru" → "Russian" / "російська". */
+function languageName(code: string): string {
+  if (!code) return t("lf.unknown");
+  if (code === "zxx") return t("lf.noWords");
+  try {
+    return new Intl.DisplayNames([language()], { type: "language" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function languageReason(code: string, why: UnsureWhy): string {
+  const vars = { code: languageName(code), lang: languageName(why.language) };
+  return why.kind === "artist" ? t("lf.artist", { ...vars, artist: why.artist, of: why.of, total: why.total }) : t("lf.letters", vars);
 }

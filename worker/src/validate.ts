@@ -21,7 +21,7 @@ const MIME_TYPES = new Set(["application/json", "text/plain"]);
  * cannot be used as a general-purpose Gemini endpoint.
  */
 export const ALLOWED_FUNCTIONS = new Set([
-  "list_playlists", "get_tracks", "get_track_data", "find_duplicates", "recommend_tracks", "search_tracks",
+  "list_playlists", "get_tracks", "get_track_data", "find_duplicates", "filter_by_language", "recommend_tracks", "search_tracks",
   "propose_additions", "propose_new_playlist", "propose_removal", "propose_split",
 ]);
 const GENERATION_CONFIG_KEYS = new Set(["temperature", "responseMimeType", "responseSchema"]);
