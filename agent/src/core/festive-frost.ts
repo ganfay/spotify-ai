@@ -188,7 +188,7 @@ export const FROST_STYLE = `
 .sai-frost i::after{transform:rotate(90deg)}
 @keyframes sai-glint{0%,82%,100%{opacity:0;transform:scale(.4) rotate(0deg)}89%{opacity:.75;transform:scale(1) rotate(45deg)}}
 html[data-sai-immersive] .sai-frost{opacity:0!important}
-@media (prefers-reduced-motion: reduce){.sai-frost i{animation:none}}
+html[data-sai-calm] .sai-frost i{animation:none}
 `;
 
 /** The glass cards themselves (rounded, clipped), not the boxes around them. */

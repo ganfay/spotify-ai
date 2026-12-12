@@ -6,6 +6,8 @@
 // Only the outline of the top is redrawn per frame; the fur and the pom-pom are pictures
 // drawn once (the pom-pom is moved with a GPU transform). No imports from the app.
 
+import { reduced } from "./festive-motion";
+
 // ---- The shape, in units where the brim is 100 wide; origin at the middle of the brim's top ----
 
 /** Rest positions of the spine from the brim (fixed) to the tip, and the half-width of the hat there. */
@@ -153,7 +155,6 @@ const SPOTS: Spot[] = [
   },
 ];
 
-const reduced = () => matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 
 class Hat {
   readonly box = document.createElement("div");

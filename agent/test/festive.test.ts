@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { warmLights } from "../src/core/festive-art";
 import { hatPath, restChain, stepChain } from "../src/core/festive-hat";
-import { beatsOf, chipText, chipTitle, giftFall, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
+import { beatsOf, chipParts, chipText, chipTitle, FESTIVE_DEFAULT, giftFall, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
 
 test("time until New Year", () => {
   const left = untilNewYear(new Date(2026, 11, 11, 20, 30, 15));
@@ -41,6 +41,18 @@ test("top-bar chip and its tooltip", () => {
   assert.equal(title(new Date(2026, 11, 11), "xx"), "21 days until New Year");
 });
 
+test("top-bar chip in parts: picture, value, word", () => {
+  const parts = (d: Date, lang: string) => chipParts(untilNewYear(d), lang);
+  assert.deepEqual(parts(new Date(2026, 11, 12, 12), "uk"), { icon: "flake", value: "19", unit: "днів" });
+  assert.deepEqual(parts(new Date(2026, 11, 30, 12), "en"), { icon: "flake", value: "1", unit: "day" });
+  assert.deepEqual(parts(new Date(2026, 11, 31, 22, 0, 0), "en"), { icon: "flake", value: "02:00:00", unit: "" });
+  assert.deepEqual(parts(new Date(2027, 0, 2), "de"), { icon: "star", value: "2027", unit: "" });
+});
+
+test("New Year mode moves fully unless asked to be calm", () => {
+  assert.equal(FESTIVE_DEFAULT.calm, false);
+});
+
 test("beats: parsing and finding the next one", () => {
   const beats = beatsOf({ beats: [{ start: 0.5, confidence: 0.9 }, { start: 1, confidence: 0.05 }, { start: 1.5, confidence: 2 }, { start: "x" }] });
   assert.deepEqual(beats, [{ at: 500, strength: 0.9 }, { at: 1500, strength: 1 }]);
@@ -74,6 +86,12 @@ test("lights: a fir garland on a wire, bulbs close and uneven, the same for the 
   assert.ok(Math.max(...gaps) <= 40, "no big holes");
   assert.ok(new Set(gaps).size > 8, "the gaps differ");
   assert.equal(warmLights(1280).svg, plan.svg);
+  // Tied up before the window's buttons (Windows): no bulb under them, a bow at the end.
+  const tied = warmLights(1280, 1124);
+  assert.ok(tied.bulbs.length > 10);
+  assert.ok(tied.bulbs.every((b) => b.x < 1124 - 10));
+  assert.ok(tied.svg.includes("#c9303a"));
+  assert.ok(!plan.svg.includes("#c9303a"));
 });
 
 test("lights: a kicked bulb swings past rest, back, and settles", () => {

@@ -34,7 +34,7 @@ export function NewYearView({ onBack }: { onBack: () => void }) {
   };
   const set = (patch: Partial<Festive>) => festive && save({ ...festive, ...patch });
   const left = untilNewYear(now);
-  const option = (key: "lights" | "frost" | "pulse" | "hats" | "sleigh" | "countdown" | "gifts", disabled = false) => (
+  const option = (key: "lights" | "frost" | "pulse" | "hats" | "sleigh" | "countdown" | "gifts" | "calm", disabled = false) => (
     <label style={{ ...row, ...(disabled ? { opacity: 0.45, cursor: "default" } : {}) }}>
       <input type="checkbox" style={box} disabled={disabled} checked={!!festive?.[key]} onChange={() => set({ [key]: !festive?.[key] })} />
       <span>{t(`ny.${key}` as Key)}</span>
@@ -78,6 +78,7 @@ export function NewYearView({ onBack }: { onBack: () => void }) {
           {option("sleigh")}
           {option("gifts")}
           {option("countdown")}
+          {option("calm")}
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
             <button style={css.secondary} onClick={() => live()?.sleigh()} disabled={!live() || !festive.sleigh}>🛷 {t("ny.sleighNow")}</button>

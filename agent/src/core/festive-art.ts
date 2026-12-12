@@ -140,19 +140,29 @@ const NEEDLES = ["#14281b", "#1c3523", "#24432c", "#2e5236", "#3d6644"];
  * fir needles (short strokes in five greens, the lighter ones on top where the light falls),
  * dusted with a little snow on its upper side. Bulbs hang below it at uneven gaps, each its
  * own size, lead and tilt.
+ *
+ * `end` (less than the width) ends the garland there on a small red bow, tied up at the top:
+ * on Windows the window's own buttons sit in the corner, and nothing should hang under them.
  */
-export function warmLights(width: number): LightsPlan {
+export function warmLights(width: number, end = width): LightsPlan {
   const rnd = random(width);
+  const tied = end < width;
   const f = (v: number) => v.toFixed(1);
   const bulbs: Bulb[] = [];
   const paths = NEEDLES.map(() => "");
   let wire = "", snow = "", halos = "", glints = "";
 
   let x0 = -30 - rnd() * 40;
-  while (x0 < width + 20) {
-    const span = 200 + rnd() * 230;
-    const sag = 4 + rnd() * 7;
-    const top = -1 + rnd() * 2;
+  while (x0 < (tied ? end - 1 : width + 20)) {
+    let span = 200 + rnd() * 230;
+    let sag = 4 + rnd() * 7;
+    let top = -1 + rnd() * 2;
+    // The last swag reaches the bow exactly (a short leftover joins it rather than dangling).
+    if (tied && end - (x0 + span) < 140) {
+      span = end - x0;
+      sag = Math.min(sag, span / 30);
+      top = 0;
+    }
     const x1 = x0 + span;
     const at = (t: number): [number, number] => [x0 + span * t, top + 4 * sag * t * (1 - t)];
     const pts: [number, number][] = [];
@@ -184,7 +194,7 @@ export function warmLights(width: number): LightsPlan {
     let t = (8 + rnd() * 10) / span;
     while (t < 1 - 6 / span) {
       const [x, y] = at(t);
-      if (x > -8 && x < width + 8) {
+      if (x > -8 && x < (tied ? end - 14 : width + 8)) {
         const slope = Math.atan((4 * sag * (1 - 2 * t)) / span) * 57.3;
         const tilt = -slope * 0.5 + (rnd() - 0.5) * 26;
         const scale = 0.82 + rnd() * 0.36;
@@ -201,6 +211,19 @@ export function warmLights(width: number): LightsPlan {
     x0 = x1;
   }
 
+  // Tied up before the window's buttons: the warm light still runs on to the window's edge,
+  // as if the last bulbs shone that far, so the corner under the buttons is not left dark.
+  if (tied && bulbs.length) {
+    const tail = bulbs.slice(-6);
+    const gy = tail.reduce((a, b) => a + b.gy, 0) / tail.length;
+    for (let x = end - 4; x < width + 30; x += 18 + rnd() * 8) {
+      const bright = 0.75 + rnd() * 0.25;
+      const y = gy + (rnd() - 0.5) * 6;
+      halos += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(15 + 8 * bright)}" fill="url(#h)" opacity="${(bright * 0.8).toFixed(2)}"/>`;
+      glints += `<ellipse cx="${f(x)}" cy="${f(y + 16 + rnd() * 4)}" rx="${f(22 + rnd() * 10)}" ry="${f(9 + rnd() * 4)}" fill="url(#r)"/>`;
+    }
+  }
+
   const total = Math.ceil(width + 40);
   const head = (h: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${total}" height="${h}" viewBox="0 0 ${total} ${h}">`;
   const svg =
@@ -210,6 +233,7 @@ export function warmLights(width: number): LightsPlan {
     `<g fill="none" stroke="#1d2418" stroke-width="1.4" stroke-linecap="round">${wire}</g>` +
     paths.map((d, i) => `<path d="${d}" stroke="${NEEDLES[i]}" stroke-width="${i < 2 ? 1.25 : 1}" stroke-linecap="round" fill="none"/>`).join("") +
     `<g fill="#f4f8ff" opacity=".85">${snow}</g>` +
+    (tied ? bow(end) : "") +
     `</g></svg>`;
   const glow =
     head(72) +
@@ -217,6 +241,21 @@ export function warmLights(width: number): LightsPlan {
     `<radialGradient id="r"><stop offset="0" stop-color="#ffc47e" stop-opacity=".13"/><stop offset="1" stop-color="#ffc47e" stop-opacity="0"/></radialGradient></defs>` +
     glints + halos + `</svg>`;
   return { svg, glow, bulbs };
+}
+
+/** A small red velvet bow where the garland is tied up, with two short tails. */
+function bow(x: number): string {
+  const f = (v: number) => (x + v).toFixed(1);
+  return (
+    `<g stroke-linejoin="round">` +
+    `<path d="M${f(-1)} 6L${f(-5)} 17L${f(-2)} 15.5L${f(-1)} 18.5L${f(1)} 7Z" fill="#9e1f2a"/>` +
+    `<path d="M${f(1)} 6L${f(5)} 16L${f(2)} 14.8L${f(1.5)} 17.8L${f(-0.5)} 7Z" fill="#b8262f"/>` +
+    `<path d="M${f(0)} 5.5C${f(-4)} 1 ${f(-10)} 1.5 ${f(-10)} 5.5S${f(-4)} 9.5 ${f(0)} 5.5Z" fill="#c9303a"/>` +
+    `<path d="M${f(0)} 5.5C${f(4)} 1 ${f(10)} 1.5 ${f(10)} 5.5S${f(4)} 9.5 ${f(0)} 5.5Z" fill="#b8262f"/>` +
+    `<path d="M${f(-8)} 4.2C${f(-6)} 3 ${f(-3.5)} 3.4 ${f(-1.5)} 5" stroke="#ff8a8f" stroke-width=".7" fill="none" opacity=".6"/>` +
+    `<ellipse cx="${f(0)}" cy="5.6" rx="2.3" ry="2.1" fill="#8f1a24"/>` +
+    `</g>`
+  );
 }
 
 // ---- Predictions inside the gifts ----
