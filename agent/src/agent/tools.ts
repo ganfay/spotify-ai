@@ -65,11 +65,12 @@ export const TOOL_DECLARATIONS: ToolSpec[] = [
       type: "object",
       properties: {
         playlist_id: { type: "string" },
+        playlist_name: { type: "string", description: "The name of that playlist exactly as list_playlists gave it, to check the id" },
         exclude_languages: { type: "array", items: { type: "string" }, description: "ISO 639-1 codes to leave out, e.g. [\"ru\"] or [\"en\", \"uk\"]" },
         name: { type: "string", description: "Name of the new playlist" },
         summary: { type: "string", description: "One sentence for the user, in the user's language." },
       },
-      required: ["playlist_id", "exclude_languages", "name", "summary"],
+      required: ["playlist_id", "playlist_name", "exclude_languages", "name", "summary"],
     },
   },
   {
@@ -342,6 +343,12 @@ export class Toolbox {
 
   private async filterByLanguage(args: Args): Promise<Result> {
     const { playlist: source, tracks } = await this.playlist(args.playlist_id);
+    // Small models mix up ids in long lists; the name catches it before anything is read.
+    const asked = typeof args.playlist_name === "string" ? args.playlist_name.trim() : "";
+    if (asked && asked.toLowerCase() !== source.name.trim().toLowerCase()) {
+      const right = (this.playlists ?? []).findIndex((p) => p.name.trim().toLowerCase() === asked.toLowerCase());
+      return { error: `${String(args.playlist_id)} is "${source.name}", not "${asked}".${right >= 0 ? ` "${asked}" is p${right + 1}: call again with that id.` : " Check the id in list_playlists."}` };
+    }
     const exclude = (Array.isArray(args.exclude_languages) ? args.exclude_languages : []).map((c) => normalizeCode(String(c))).filter((c) => c && c !== "zxx");
     if (exclude.length === 0) return { error: "exclude_languages must hold ISO 639-1 codes, e.g. [\"ru\"]." };
     const name = String(args.name ?? "").trim();
@@ -357,7 +364,7 @@ export class Toolbox {
     // Doubtful tracks first and unticked, as in propose_new_playlist: the user decides.
     this.proposals.push({ id, kind: "new_playlist", source, name, description: String(args.description ?? ""), summary: String(args.summary ?? ""), tracks: [...unsure, ...keep] });
     return {
-      ok: true, proposal_id: id, excluded: exclude, tracks_in_playlist: keep.length, left_out: dropped, unsure_for_user: unsure.length,
+      ok: true, proposal_id: id, playlist: source.name, excluded: exclude, tracks_in_playlist: keep.length, left_out: dropped, unsure_for_user: unsure.length,
       note: "Shown to the user for approval. Nothing has been created yet. Do not list tracks; tell the user to check the unsure ones.",
     };
   }

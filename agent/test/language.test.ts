@@ -97,7 +97,10 @@ test("tool: one call builds the proposal, doubtful tracks come first and unticke
   } as unknown as SpotifyPort;
   const box = new Toolbox(port);
   assert.ok("error" in (await box.call("filter_by_language", { playlist_id: "p1", exclude_languages: [], name: "x", summary: "" })));
-  const res = await box.call("filter_by_language", { playlist_id: "p1", exclude_languages: ["rus"], name: "Mix without Russian", summary: "s" });
+  const wrong = await box.call("filter_by_language", { playlist_id: "p1", playlist_name: "legend", exclude_languages: ["ru"], name: "x", summary: "" });
+  assert.match(String(wrong.error), /"Mix", not "legend"/);
+  assert.equal(box.proposals.length, 0);
+  const res = await box.call("filter_by_language", { playlist_id: "p1", playlist_name: "mix", exclude_languages: ["rus"], name: "Mix without Russian", summary: "s" });
   assert.equal(res.ok, true);
   assert.deepEqual([res.tracks_in_playlist, res.left_out, res.unsure_for_user], [2, 2, 1]);
   const p = box.proposals[0]!;
