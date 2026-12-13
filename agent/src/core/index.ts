@@ -4,7 +4,7 @@
 // downloaded update; the release check waits 20 s and runs at most once an hour. Decisions 30, 35.
 
 import { applyAppearance, loadAppearance } from "./appearance";
-import { applyFestive, loadFestive, previewGift, previewSleigh } from "./festive";
+import { applyFestive, loadFestive, previewSleigh } from "./festive";
 import { firstStartHint } from "./hint";
 import { stageButton } from "./stage";
 import { boot, startUpdater } from "./update";
@@ -15,7 +15,7 @@ boot(() => {
   if (look) applyAppearance(look);
   // The Appearance page uses this for a live preview.
   (window as unknown as { __spotifyAiAppearance?: typeof applyAppearance }).__spotifyAiAppearance = applyAppearance;
-  (window as unknown as { __spotifyAiFestive?: unknown }).__spotifyAiFestive = { apply: applyFestive, sleigh: previewSleigh, gift: previewGift };
+  (window as unknown as { __spotifyAiFestive?: unknown }).__spotifyAiFestive = { apply: applyFestive, sleigh: previewSleigh };
   // New Year mode: off unless switched on in the app (one more storage read).
   // Never lets a failure there stop the first-start hint below.
   const festive = loadFestive();

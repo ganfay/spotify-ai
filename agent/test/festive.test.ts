@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { warmLights } from "../src/core/festive-art";
 import { hatPath, restChain, stepChain } from "../src/core/festive-hat";
-import { beatsOf, chipParts, chipText, chipTitle, FESTIVE_DEFAULT, giftFall, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
+import { beatsOf, chipParts, chipText, chipTitle, FESTIVE_DEFAULT, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
 
 test("time until New Year", () => {
   const left = untilNewYear(new Date(2026, 11, 11, 20, 30, 15));
@@ -124,18 +124,3 @@ test("hat physics: still at rest, swings after a jolt and settles", () => {
   assert.match(hatPath(restChain()), /^M[-\d.]+ [-\d.]+(C[-\d. ]+)+Z$/);
 });
 
-test("gift fall: smooth, ends on the floor hanging straight", () => {
-  const frames = giftFall(500, 700, 10, 0.3);
-  const parse = (k: Keyframe) => (k.transform as string).match(/-?[\d.]+/g)!.map(Number);
-  const last = parse(frames[frames.length - 1]!);
-  assert.equal(last[1], 700);
-  assert.ok(Math.abs(last[2]!) < 0.01, "upright when it lands");
-  assert.equal(frames[frames.length - 1]!.offset, 1);
-  // No jumps between neighbouring frames (that was the jerk).
-  for (let i = 1; i < frames.length; i++) {
-    const a = parse(frames[i - 1]!), b = parse(frames[i]!);
-    assert.ok(Math.abs(b[0]! - a[0]!) < 3 && Math.abs(b[2]! - a[2]!) < 4, `frame ${i}`);
-  }
-  const angles = frames.map((k) => parse(k)[2]!);
-  assert.ok(Math.max(...angles) > 2 && Math.min(...angles) < -2, "it swings both ways on the way down");
-});

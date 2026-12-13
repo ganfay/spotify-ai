@@ -59,22 +59,6 @@ export const SLEIGH_SVG =
   `<path d="M2 98c-6 0-8-6-4-9" stroke="url(#sg)" stroke-width="4" fill="none" stroke-linecap="round"/>` +
   `</svg>`;
 
-/** A gift box hanging from a parachute; the lid is its own group so it can fly off. viewBox 80 × 112. */
-export function giftSvg(box: string, ribbon: string): string {
-  return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 112">` +
-    `<g class="chute"><path d="M4 34C4 12 22 2 40 2s36 10 36 32c-6-5-12-5-18 0-6-5-12-5-18 0-6-5-12-5-18 0-6-5-12-5-18 0z" fill="#f4f4f4"/>` +
-    `<path d="M22 34C22 16 30 4 40 2 50 4 58 16 58 34c-6-5-12-5-18 0-6-5-12-5-18 0z" fill="${box}" opacity=".85"/>` +
-    `<path d="M5 34L26 70M40 34v36M75 34L54 70" stroke="#ddd" stroke-width="1"/></g>` +
-    `<g class="lid"><rect x="22" y="66" width="36" height="9" rx="2" fill="${box}"/><rect x="37" y="66" width="6" height="9" fill="${ribbon}"/>` +
-    `<path d="M40 66c-10-12-20-6-12 0M40 66c10-12 20-6 12 0" stroke="${ribbon}" stroke-width="3" fill="none"/></g>` +
-    `<rect x="24" y="75" width="32" height="30" rx="2" fill="${box}"/><rect x="37" y="75" width="6" height="30" fill="${ribbon}"/>` +
-    `<rect x="24" y="75" width="32" height="5" fill="#000" opacity=".15"/>` +
-    `</svg>`
-  );
-}
-
-
 // ---- Warm lights: a fir garland on a dark wire, hung in uneven swags, with small glass bulbs ----
 
 /** Pseudo-random numbers that repeat for the same seed, so the pictures do not change on every resize. */
@@ -257,48 +241,3 @@ function bow(x: number): string {
     `</g>`
   );
 }
-
-// ---- Predictions inside the gifts ----
-
-export const PREDICTIONS: Record<string, string[]> = {
-  en: [
-    "In the new year your playlists will finally have no duplicates.",
-    "A song you skip today will become your favourite.",
-    "You will find the perfect song for every mood.",
-    "Your next Daily Mix will be suspiciously good.",
-    "Someone will ask for your playlist. Say yes.",
-    "Big things are coming. Turn the volume up.",
-    "You will discover an artist before everyone else.",
-    "Less lag, more bangers.",
-  ],
-  uk: [
-    "У новому році в твоїх плейлистах нарешті не буде дублікатів.",
-    "Пісня, яку ти сьогодні пропустиш, стане твоєю улюбленою.",
-    "Ти знайдеш ідеальну пісню під кожен настрій.",
-    "Твій наступний Daily Mix буде підозріло хорошим.",
-    "Хтось попросить твій плейлист. Погоджуйся.",
-    "Попереду великі справи. Зроби гучніше.",
-    "Ти відкриєш виконавця раніше за всіх.",
-    "Менше лагів, більше бенгерів.",
-  ],
-  ru: [
-    "В новом году в твоих плейлистах наконец не будет дубликатов.",
-    "Песня, которую ты сегодня пропустишь, станет твоей любимой.",
-    "Ты найдёшь идеальную песню под любое настроение.",
-    "Твой следующий Daily Mix будет подозрительно хорош.",
-    "Кто-то попросит твой плейлист. Соглашайся.",
-    "Впереди большие дела. Сделай погромче.",
-    "Ты откроешь исполнителя раньше всех.",
-    "Меньше лагов, больше бэнгеров.",
-  ],
-  de: [
-    "Im neuen Jahr haben deine Playlists endlich keine Duplikate mehr.",
-    "Ein Song, den du heute überspringst, wird dein Lieblingssong.",
-    "Du findest den perfekten Song für jede Stimmung.",
-    "Dein nächster Daily Mix wird verdächtig gut.",
-    "Jemand wird nach deiner Playlist fragen. Sag ja.",
-    "Große Dinge kommen. Dreh lauter.",
-    "Du entdeckst einen Künstler vor allen anderen.",
-    "Weniger Ruckeln, mehr Banger.",
-  ],
-};
