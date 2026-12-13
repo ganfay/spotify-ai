@@ -155,7 +155,7 @@ function captionWidth(): number {
  * spotify.desktop.window_state_esperanto.proto.DesktopWindowState (Spotify 1.3.13). Null when
  * this Spotify has none of it; then the system buttons stay.
  */
-interface WindowApi { show: (on: boolean) => Promise<unknown>; state: () => Promise<number>; set: (state: number) => Promise<unknown>; close: () => Promise<unknown> }
+interface WindowApi { show: (on: boolean) => Promise<unknown>; hold: (on: boolean) => void; state: () => Promise<number>; set: (state: number) => Promise<unknown>; close: () => Promise<unknown> }
 const WINDOW_SERVICE = "spotify.desktop.window_state_esperanto.proto.DesktopWindowState";
 export const WINDOW_STATE = { normal: 1, maximized: 2, minimized: 3 } as const;
 function windowApi(): WindowApi | null {
@@ -163,8 +163,16 @@ function windowApi(): WindowApi | null {
   const transport = native?._updateUiClient?.transport;
   if (typeof native?.setWindowButtonsVisibility !== "function" || typeof transport?.callSingle !== "function") return null;
   const call = (method: string, payload: number[] = []) => transport.callSingle({ service: WINDOW_SERVICE, method, payload: new Uint8Array(payload) }) as Promise<Uint8Array>;
+  // Spotify shows its buttons again itself when its lyrics / now-playing view closes
+  // (setWindowButtonsVisibility(true), xpui 1.3.13). While ours are on, that call is held back.
+  const original = native.setWindowButtonsVisibility;
+  const own = original.bind(native);
   return {
-    show: (on) => native.setWindowButtonsVisibility(on),
+    show: (on) => own(on),
+    hold: (on) => {
+      if (on) native.setWindowButtonsVisibility = (_wanted: boolean) => own(false);
+      else if (native.setWindowButtonsVisibility !== original) native.setWindowButtonsVisibility = original;
+    },
     state: async () => { const r = await call("GetWindowState"); return r?.[0] === 8 ? (r[1] ?? 0) : 0; },
     set: (state) => call("SetWindowState", [8, state]),
     close: () => call("CloseWindow"),
@@ -186,6 +194,7 @@ const CAPTION_ICONS = {
 function ownCaption(capsule: HTMLElement): () => void {
   let api: WindowApi | null = null, alive = true, hidden = false;
   const giveBack = () => {
+    api?.hold(false);
     if (hidden) void api?.show(true).catch(() => {});
     hidden = false;
     capsule.classList.remove("own");
@@ -217,6 +226,7 @@ function ownCaption(capsule: HTMLElement): () => void {
       await found.state(); // Spotify answers for this window: the buttons will work
       if (!alive) return;
       api = found;
+      api.hold(true);
       await api.show(false);
       hidden = true;
       maxBtn = button("max", "Maximize", async () => api!.set((await api!.state()) === WINDOW_STATE.maximized ? WINDOW_STATE.normal : WINDOW_STATE.maximized));
@@ -232,12 +242,21 @@ function ownCaption(capsule: HTMLElement): () => void {
       giveBack();
     }
   }, 500);
-  const onResize = () => void sync();
+  // In case Spotify shows its buttons some other way: hidden again when the window changes
+  // or Spotify's lyrics / now-playing view opens or closes.
+  const rehide = () => { if (hidden) void api?.show(false).catch(() => {}); };
+  const onResize = () => { void sync(); rehide(); };
   addEventListener("resize", onResize, { passive: true });
+  let cinema = false;
+  const watchCinema = setInterval(() => {
+    const now = !!document.querySelector(".Root__cinema-view");
+    if (now !== cinema) { cinema = now; setTimeout(rehide, 400); }
+  }, 1000);
   addEventListener("beforeunload", giveBack);
   return () => {
     alive = false;
     clearInterval(look);
+    clearInterval(watchCinema);
     removeEventListener("resize", onResize);
     removeEventListener("beforeunload", giveBack);
     giveBack();
