@@ -1,40 +1,53 @@
-// A short guided tour of the app: four steps, each one lights up a part of the
-// home page and explains it. Shown once, on the first visit; Settings can replay it.
+// A short guided tour of the app: each step lights up a part of the home page (or
+// our button in Spotify's top bar) and explains it. Shown once, on the first visit;
+// Settings can replay it. Someone who saw an older tour sees only the steps added since.
 
 import { type Key, t } from "./i18n";
 import { hooks } from "./ui";
 
 declare const Spicetify: any;
 
-const SEEN_KEY = "spotify-ai:tour:v1";
+/** Tour versions: a step with `since: n` was added in version n. */
+const VERSION = 2;
+const seenKey = (version: number) => `spotify-ai:tour:v${version}`;
 
-export function tourSeen(): boolean {
+/** What to show by itself on opening the app: everything, only what is new, or nothing. */
+export function tourToShow(): TourMode | null {
   try {
-    return localStorage.getItem(SEEN_KEY) === "done";
+    if (localStorage.getItem(seenKey(VERSION)) === "done") return null;
+    for (let v = VERSION - 1; v >= 1; v--) if (localStorage.getItem(seenKey(v)) === "done") return "new";
+    return "all";
   } catch {
-    return true; // no storage: do not show the tour on every visit
+    return null; // no storage: do not show the tour on every visit
   }
 }
+export type TourMode = "all" | "new";
 
 function markSeen(): void {
   try {
-    localStorage.setItem(SEEN_KEY, "done");
+    localStorage.setItem(seenKey(VERSION), "done");
   } catch {
     // ignore
   }
 }
 
 interface Step {
-  /** Value of the data-tour attribute of the element to light up. */
+  /** Value of the data-tour attribute of the element to light up, or a CSS selector (starting with #). */
   target: string;
   title: Key;
   text: Key;
+  /** The tour version that added this step (1 when absent). */
+  since?: number;
 }
 const STEPS: Step[] = [
   { target: "cards", title: "tour.1.title", text: "tour.1.text" },
   { target: "agent", title: "tour.2.title", text: "tour.2.text" },
+  { target: "look", title: "tour.look.title", text: "tour.look.text", since: 2 },
   { target: "recent", title: "tour.3.title", text: "tour.3.text" },
   { target: "settings", title: "tour.4.title", text: "tour.4.text" },
+  // Last: Spotify's top bar lies above our dimming, so this button can really be
+  // clicked during the tour, and its full-window view would hide any later step.
+  { target: "#sai-stage-btn", title: "tour.stage.title", text: "tour.stage.text", since: 2 },
 ];
 
 interface Box {
@@ -48,10 +61,10 @@ const CARD_WIDTH = 320;
 const ACCENT = "var(--spice-button, #1ed760)";
 
 function find(target: string): HTMLElement | null {
-  return document.querySelector(`[data-tour="${target}"]`);
+  return target.startsWith("#") ? document.querySelector(target) : document.querySelector(`[data-tour="${target}"]`);
 }
 
-export function Tour({ onClose }: { onClose: () => void }) {
+export function Tour({ mode = "all", onClose }: { mode?: TourMode; onClose: () => void }) {
   const { useEffect, useState } = hooks();
   // Steps whose element is not on the page are left out. The page is looked at after
   // it has been drawn (during the first render its elements do not exist yet).
@@ -60,9 +73,18 @@ export function Tour({ onClose }: { onClose: () => void }) {
   const [box, setBox] = useState(null as Box | null);
   const step = steps?.[index];
   useEffect(() => {
-    const found = STEPS.filter((s) => find(s.target));
-    if (found.length === 0) onClose(); // nothing to show; not counted as seen
-    else setSteps(found);
+    // The page and Spotify's top bar can still be drawing (our top-bar button is put
+    // back a moment after Spotify redraws it): look again for up to 3 s.
+    const wanted = STEPS.filter((s) => mode === "all" || (s.since ?? 1) === VERSION);
+    let tries = 0;
+    const timer = setInterval(() => {
+      const found = wanted.filter((s) => find(s.target));
+      if (found.length < wanted.length && ++tries < 10) return;
+      clearInterval(timer);
+      if (found.length === 0) onClose(); // nothing to show; not counted as seen
+      else setSteps(found);
+    }, 300);
+    return () => clearInterval(timer);
   }, []);
 
   const finish = () => {

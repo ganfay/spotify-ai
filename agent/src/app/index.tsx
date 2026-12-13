@@ -12,7 +12,7 @@ import { AppearanceView, looksReady } from "./appearance";
 import { NewYearView } from "./newyear";
 import { count, type Key, language, setLanguage, t } from "./i18n";
 import { SettingsView } from "./settings";
-import { Tour, tourSeen } from "./tour";
+import { Tour, type TourMode, tourToShow } from "./tour";
 import { BackLink, css, duration, GlobalStyles, hooks, Icon, Spinner, TrackRow } from "./ui";
 
 declare const Spicetify: any;
@@ -433,7 +433,7 @@ function App() {
   const [lang, setLang] = useState(setLanguage(loadSettings().language));
 
   // The guided tour: by itself on the very first visit, again when asked for in Settings.
-  const [touring, setTouring] = useState(!tourSeen());
+  const [touring, setTouring] = useState(tourToShow() as TourMode | null);
   const feature = FEATURES.find((f) => f.id === tool);
   const home = () => {
     setTool("");
@@ -455,7 +455,7 @@ function App() {
   } else if (feature && tool !== "settings") {
     body = <PlaylistPicker title={t(`f.${feature.id}.title` as Key)} onPick={(p) => setSelected({ ...p, name: shownName(p) })} onBack={home} />;
   } else if (tool === "settings") {
-    body = <SettingsView onBack={home} onLanguage={(choice) => setLang(setLanguage(choice))} onTour={() => { home(); setTouring(true); }} />;
+    body = <SettingsView onBack={home} onLanguage={(choice) => setLang(setLanguage(choice))} onTour={() => { home(); setTouring("all"); }} />;
   } else {
     body = (
       <div>
@@ -477,7 +477,7 @@ function App() {
         )}
       </div>
       {body}
-      {touring && tool === "" && <Tour onClose={() => setTouring(false)} />}
+      {touring && tool === "" && <Tour mode={touring} onClose={() => setTouring(null)} />}
     </section>
   );
 }

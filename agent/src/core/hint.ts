@@ -4,7 +4,7 @@
 // Once dismissed or used it never shows again; after that it costs two storage reads.
 
 const HINT_KEY = "spotify-ai:hint:v1";
-const TOUR_KEY = "spotify-ai:tour:v1";
+const TOUR_KEYS = ["spotify-ai:tour:v1", "spotify-ai:tour:v2"]; // src/app/tour.tsx
 
 const TEXT: Record<string, [string, string]> = {
   en: ["New: AI Playlists", "Your AI playlist tools and themes for Spotify are here. Press the button to start."],
@@ -24,7 +24,7 @@ function language(): string {
 
 export function firstStartHint(): void {
   try {
-    if (localStorage.getItem(HINT_KEY) || localStorage.getItem(TOUR_KEY) === "done") return;
+    if (localStorage.getItem(HINT_KEY) || TOUR_KEYS.some((k) => localStorage.getItem(k) === "done")) return;
   } catch {
     return;
   }
