@@ -79,5 +79,11 @@
     "uk": "Готово. Spotify повернуто до початкового стану.",
     "ru": "Готово. Spotify возвращён в исходное состояние.",
     "de": "Fertig. Spotify ist wieder im Originalzustand."
+  },
+  "titlebar_relogin": {
+    "en": "The title bar changes after you log out and back in.",
+    "uk": "Смуга заголовка зміниться після того, як вийдеш із сесії і зайдеш знову.",
+    "ru": "Полоса заголовка изменится после того, как выйдешь из сеанса и зайдёшь снова.",
+    "de": "Die Titelleiste ändert sich, nachdem du dich ab- und wieder angemeldet hast."
   }
 }

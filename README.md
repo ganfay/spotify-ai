@@ -106,6 +106,14 @@ To bring it back, run the same line with `on` instead of `off`.
 | macOS | `curl -fsSL https://raw.githubusercontent.com/ganfay/spotify-ai/main/install.sh \| bash -s -- --block-reports off` |
 | Linux | `./install.sh --block-reports off` |
 
+**Linux (GNOME): a thin dark title bar instead of the grey one**
+
+| System | Command |
+|---|---|
+| Linux | `./install.sh --titlebar slim` |
+
+It changes the bar GNOME draws for older (X11) apps, so Slack or Steam get it too, and it shows after you log out and back in. `--titlebar system` brings the grey bar back. Needs GNOME 44 or newer; elsewhere it does nothing.
+
 **Do not ask when Spotify is newer than the tested version**
 
 | System | Command |

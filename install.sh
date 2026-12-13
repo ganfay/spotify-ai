@@ -11,6 +11,10 @@
 #                         when installed it can also be switched in the app's Settings)
 #   --block-reports off   let Spotify send crash reports and interface logs to its
 #                         developers (on = stop them, the default)
+#   --titlebar slim       Linux, GNOME 44 or newer: a thin dark title bar instead of
+#                         the grey one (system = GNOME's own, the default). It styles
+#                         the bars GNOME draws for every older (X11) app, not only
+#                         Spotify; seen after logging out and back in
 #   --force               macOS: do not ask when Spotify is newer than the tested version
 #   --clean-spotify yes   macOS: when the installed Spotify was changed by another mod,
 #                         replace it with a clean copy without asking (no = keep it)
@@ -78,6 +82,7 @@ CLEAN_SPOTIFY=""   # yes | no | "" = ask in the terminal
 # Defaults; overwritten by the saved choices and then by command-line flags.
 ADBLOCK="on"
 BLOCK_REPORTS="on"
+TITLEBAR="system"
 
 say()  { printf '\n==> %s\n' "$*"; }
 info() { printf '    %s\n' "$*"; }
@@ -218,6 +223,13 @@ T() {
         ru) fmt='Готово. Spotify возвращён в исходное состояние.' ;;
         de) fmt='Fertig. Spotify ist wieder im Originalzustand.' ;;
         *) fmt='Done. Spotify is back to its original state.' ;;
+      esac ;;
+    titlebar_relogin)
+      case "${UI_LANG}" in
+        uk) fmt='Смуга заголовка зміниться після того, як вийдеш із сесії і зайдеш знову.' ;;
+        ru) fmt='Полоса заголовка изменится после того, как выйдешь из сеанса и зайдёшь снова.' ;;
+        de) fmt='Die Titelleiste ändert sich, nachdem du dich ab- und wieder angemeldet hast.' ;;
+        *) fmt='The title bar changes after you log out and back in.' ;;
       esac ;;
     *) fmt="$1" ;;
   esac
@@ -637,13 +649,81 @@ load_options() {
     case "${key}=${value}" in
       ADBLOCK=on|ADBLOCK=off) ADBLOCK="${value}" ;;
       BLOCK_REPORTS=on|BLOCK_REPORTS=off) BLOCK_REPORTS="${value}" ;;
+      TITLEBAR=slim|TITLEBAR=system) TITLEBAR="${value}" ;;
     esac
   done < "${OPTIONS_FILE}"
 }
 
 save_options() {
   mkdir -p "$(dirname "${OPTIONS_FILE}")"
-  printf 'ADBLOCK=%s\nBLOCK_REPORTS=%s\n' "${ADBLOCK}" "${BLOCK_REPORTS}" > "${OPTIONS_FILE}"
+  printf 'ADBLOCK=%s\nBLOCK_REPORTS=%s\nTITLEBAR=%s\n' "${ADBLOCK}" "${BLOCK_REPORTS}" "${TITLEBAR}" > "${OPTIONS_FILE}"
+}
+
+# ---- Linux: the slim title bar (decision 41) ----
+# Spotify runs as an X11 app; GNOME 44+ draws its title bar with a small GTK 4 program,
+# mutter-x11-frames, which reads the user's ~/.config/gtk-4.0/gtk.css. Our rules sit
+# between two marker lines there and match only that program's windows (window.ssd-frame),
+# so other GTK 4 apps keep their look. Everything else in the file is left as it is.
+GTK4_CSS="${XDG_CONFIG_HOME:-${HOME}/.config}/gtk-4.0/gtk.css"
+TITLEBAR_BEGIN="/* spotify-ai titlebar (begin): written by the spotify-ai installer; ./install.sh --titlebar system removes it */"
+TITLEBAR_END="/* spotify-ai titlebar (end) */"
+
+gnome_frames() { # true when this GNOME draws X11 title bars with GTK 4
+  local f
+  for f in /usr/libexec/mutter-x11-frames /usr/lib/mutter-x11-frames /usr/lib/mutter/mutter-x11-frames; do
+    [[ -x "${f}" ]] && return 0
+  done
+  return 1
+}
+
+titlebar_css() {
+  cat <<'CSS'
+window.ssd-frame headerbar, window.ssd-frame headerbar.default-decoration {
+  min-height: 0; padding: 0 2px; margin: 0; border: 0; box-shadow: none; background: #121212; color: #ffffffcc; }
+window.ssd-frame headerbar:backdrop { background: #121212; color: #ffffff80; }
+window.ssd-frame headerbar windowhandle, window.ssd-frame headerbar box { min-height: 0; padding: 0; margin: 0; border-spacing: 0; }
+window.ssd-frame headerbar label { font-size: 1px; min-height: 0; margin: 0; padding: 0; color: transparent; }
+window.ssd-frame headerbar windowcontrols { margin: 0; padding: 0; border-spacing: 0; }
+window.ssd-frame headerbar windowcontrols button { min-height: 16px; min-width: 26px; padding: 0; margin: 2px 0; border-radius: 6px; background: none; box-shadow: none; color: inherit; }
+window.ssd-frame headerbar windowcontrols button image { -gtk-icon-size: 10px; min-height: 0; min-width: 0; padding: 0; margin: 0; background: none; box-shadow: none; }
+window.ssd-frame headerbar windowcontrols button:hover { background: #ffffff1c; color: #fff; }
+window.ssd-frame headerbar windowcontrols button.close:hover { background: #c42b1c; color: #fff; }
+CSS
+}
+
+# Takes our block out of the file (and the file itself when nothing else is left).
+remove_titlebar() {
+  [[ -f "${GTK4_CSS}" ]] || return 0
+  grep -qF "${TITLEBAR_BEGIN}" "${GTK4_CSS}" || return 0
+  local tmp="${GTK4_CSS}.spotify-ai.tmp"
+  awk -v b="${TITLEBAR_BEGIN}" -v e="${TITLEBAR_END}" '$0 == b { skip = 1; next } skip && $0 == e { skip = 0; next } !skip' "${GTK4_CSS}" > "${tmp}"
+  if grep -q '[^[:space:]]' "${tmp}"; then mv "${tmp}" "${GTK4_CSS}"; else rm -f "${tmp}" "${GTK4_CSS}"; fi
+  return 0
+}
+
+apply_titlebar() {
+  [[ "${OS}" == "linux" ]] || return 0
+  local had=0
+  [[ -f "${GTK4_CSS}" ]] && grep -qF "${TITLEBAR_BEGIN}" "${GTK4_CSS}" && had=1
+  if [[ "${TITLEBAR}" == "slim" ]] && ! gnome_frames; then
+    info "slim title bar: not available here (it needs GNOME 44 or newer); the title bar is left as it is"
+    remove_titlebar
+    return 0
+  fi
+  remove_titlebar
+  if [[ "${TITLEBAR}" == "slim" ]]; then
+    mkdir -p "$(dirname "${GTK4_CSS}")"
+    # A file that does not end with a new line would glue our first line to its last.
+    if [[ -s "${GTK4_CSS}" && -n "$(tail -c1 "${GTK4_CSS}")" ]]; then printf '\n' >> "${GTK4_CSS}"; fi
+    { printf '%s\n' "${TITLEBAR_BEGIN}"; titlebar_css; printf '%s\n' "${TITLEBAR_END}"; } >> "${GTK4_CSS}"
+  fi
+  local now=0
+  [[ "${TITLEBAR}" == "slim" ]] && now=1
+  info "title bar: ${TITLEBAR}"
+  # GNOME reads the file only when it starts its title bar program, and does not
+  # start it again when it is stopped: so nothing is restarted here.
+  [[ "${had}" != "${now}" ]] && info "$(T titlebar_relogin)"
+  return 0
 }
 
 on_off() { # value flag-name
@@ -776,6 +856,10 @@ uninstall() {
     info "our extension and app removed; your own Spicetify setup was kept"
   fi
   rm -rf "$(dirname "${OPTIONS_FILE}")"
+  if [[ "${OS}" == "linux" ]] && grep -qsF "${TITLEBAR_BEGIN}" "${GTK4_CSS}"; then
+    remove_titlebar
+    info "slim title bar removed (GNOME's own is back after logging out and back in)"
+  fi
 
   if [[ "${OS}" == "macos" ]]; then
     if [[ "${ours}" == 1 || ! -x "${SPICETIFY}" ]]; then
@@ -814,6 +898,7 @@ main() {
       --clean-spotify) [[ "${2:-}" == "yes" || "${2:-}" == "no" ]] || die "--clean-spotify needs 'yes' or 'no'."; CLEAN_SPOTIFY="$2"; shift ;;
       --adblock) on_off "${2:-}" "--adblock"; ADBLOCK="$2"; shift ;;
       --block-reports) on_off "${2:-}" "--block-reports"; BLOCK_REPORTS="$2"; shift ;;
+      --titlebar) [[ "${2:-}" == "slim" || "${2:-}" == "system" ]] || die "--titlebar needs 'slim' or 'system'."; TITLEBAR="$2"; shift ;;
       *) die "unknown option '$1'. See the top of install.sh for the options." ;;
     esac
     shift
@@ -835,6 +920,7 @@ main() {
   install_looks
   configure
   apply
+  apply_titlebar
   say "$(T finished)"
   if [[ "${OS}" == "macos" ]]; then
     info "starting Spotify"
