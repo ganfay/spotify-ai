@@ -40,7 +40,7 @@ Design rules that must not be broken (see DECISIONS.md): the model has no tool t
 
 ## Known rough edges
 
-- Linux slim title bar (decision 41): checked by the owner through a real `./install.sh --titlebar slim` and a new login (normal and maximised Spotify, GNOME Calculator unchanged). Its Settings entry is in the source but not in `agent/release/` yet: it ships with the next release.
+- Linux slim title bar (decision 41): checked by the owner through a real `./install.sh --titlebar slim` and a new login (normal and maximised Spotify, GNOME Calculator unchanged). Switched only with the installer (README), not in Settings.
 
 - The agent sometimes returns 5 recommendations where 10–20 are asked for; its taste for mood splits needs tuning.
 - The track count on a playlist tile can differ from the real count by 1–2 (Spotify's cached number).
