@@ -669,14 +669,16 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(sv
 const STYLE = `
 #sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:64px;pointer-events:none;z-index:2147483001}
 #sai-festive-lights img{position:absolute;left:0;top:0}
-#sai-festive-lights .sai-caption{position:absolute;right:4px;height:36px;border-radius:18px;background:linear-gradient(180deg,#ffffff1f,#ffffff0a 60%,#ffffff06);border:1px solid #ffffff22;box-shadow:inset 0 1px 0 #ffffff30,inset 0 -1px 0 #00000026,0 4px 14px #00000038;box-sizing:border-box}
-#sai-festive-lights .sai-caption.own{display:flex;pointer-events:auto;-webkit-app-region:no-drag;overflow:hidden}
+.sai-caption{position:fixed;z-index:2147483002;pointer-events:none;transition:opacity .6s;right:4px;height:36px;border-radius:18px;background:linear-gradient(180deg,#ffffff1f,#ffffff0a 60%,#ffffff06);border:1px solid #ffffff22;box-shadow:inset 0 1px 0 #ffffff30,inset 0 -1px 0 #00000026,0 4px 14px #00000038;box-sizing:border-box}
+.sai-caption.own{display:flex;pointer-events:auto;-webkit-app-region:no-drag;overflow:hidden}
+html[data-sai-stage-idle] .sai-caption{opacity:0;pointer-events:none}
+html:has(body:fullscreen) .sai-caption{display:none}
 .sai-caption-btn{flex:1;display:grid;place-items:center;height:100%;padding:0;border:0;background:transparent;color:#f4f1ff;cursor:default;transition:background .15s,color .15s;-webkit-app-region:no-drag}
 .sai-caption-btn svg{width:10px;height:10px;overflow:visible}
 .sai-caption-btn:hover{background:#ffffff1c}
 .sai-caption-btn:active{background:#ffffff10}
 .sai-caption-btn.close:hover{background:#c42b1c;color:#fff}
-#sai-festive-lights .sai-caption::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:4px;border-radius:0 0 4px 4px;background:radial-gradient(circle at 20% 0,#f4f8ff 0 1.4px,transparent 1.8px) 0 0/19px 4px repeat-x;opacity:.75}
+.sai-caption::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:4px;border-radius:0 0 4px 4px;background:radial-gradient(circle at 20% 0,#f4f8ff 0 1.4px,transparent 1.8px) 0 0/19px 4px repeat-x;opacity:.75}
 #sai-festive-lights img.bulb{transform-origin:11px 0;will-change:transform}
 #sai-festive-lights .glow{opacity:.7}
 #sai-festive-lights .glow.breathe{animation:sai-breathe 3.2s ease-in-out infinite}
@@ -758,6 +760,8 @@ function lights(): Lights {
   };
   // On Windows the window's buttons get a glass capsule of their own, like the other top-bar
   // pills, so they sit in the theme instead of on a bare dark corner; the garland stops before it.
+  // It lives outside the lights: when they hide (Spotify's lyrics, stage mode) the window still
+  // needs its buttons. Stage mode's idle and full screen hide it (styles above).
   const capsule = document.createElement("div");
   capsule.className = "sai-caption";
   const caption = captionWidth() ? ownCaption(capsule) : () => {};
@@ -790,7 +794,8 @@ function lights(): Lights {
       el.style.cssText = `left:${b.gx.toFixed(1)}px;top:${b.gy.toFixed(1)}px;--t:${t.toFixed(1)}s;--d:${-((i * 3.1) % t).toFixed(2)}s`;
       return el;
     });
-    root.replaceChildren(glow, garland, ...swings.map((s) => s.el), ...sparks, ...(captionWidth() ? [capsule] : []));
+    root.replaceChildren(glow, garland, ...swings.map((s) => s.el), ...sparks);
+    if (captionWidth() && !capsule.isConnected) document.body.append(capsule);
     fit();
   };
 
@@ -862,6 +867,7 @@ function lights(): Lights {
       removeEventListener("mousemove", onMove);
       clearInterval(fitTimer);
       caption();
+      capsule.remove();
       root.remove();
       for (const p of panes) p.remove();
     },

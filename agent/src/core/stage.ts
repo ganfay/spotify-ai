@@ -44,7 +44,8 @@ const ICON = {
 
 const STYLE = `
 #sai-stage-btn{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;margin:0 4px;border:0;border-radius:50%;
-  background:rgba(var(--spice-rgb-text,255,255,255),.08);color:var(--spice-text,#fff);cursor:pointer;flex:none;transition:background .2s,transform .2s}
+  background:rgba(var(--spice-rgb-text,255,255,255),.08);color:var(--spice-text,#fff);cursor:pointer;flex:none;transition:background .2s,transform .2s;
+  -webkit-app-region:no-drag}
 #sai-stage-btn:hover{background:rgba(var(--spice-rgb-text,255,255,255),.16);transform:scale(1.06)}
 html[data-sai-stage] #sai-stage-btn{background:var(--spice-button,#1ed760);color:#000}
 html[data-sai-stage] .Root__globalNav,html[data-sai-stage] .Root__top-bar,html[data-sai-stage] #global-nav-bar{position:relative;z-index:1001;transition:transform .6s cubic-bezier(.4,0,.2,1),opacity .6s}
