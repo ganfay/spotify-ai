@@ -48,6 +48,11 @@ html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .R
   background-color: rgba(var(--sai-panel-rgb, var(--spice-rgb-main)), var(--sai-panel, .5)) !important;
 }
 
+/* The library opened over the whole page: Spotify lays it on top of the page, which showed through
+   the glass. The page leaves while the library is open (Spotify's own transition cross-fades the
+   two) and comes back where it was scrolled. */
+html:is([data-cinema-library-duringenter], [data-cinema-library-postenter]):is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .Root__main-view { opacity: 0; visibility: hidden; }
+
 /* The user's own picture behind everything (plain looks; the themes use it in their own way). */
 html[data-sai-photo]:not([data-sai-theme]) { background: #000 !important; }
 html[data-sai-photo]:not([data-sai-theme]) body { background: transparent !important; }
@@ -108,16 +113,36 @@ html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) [d
   -webkit-mask-image: linear-gradient(#000 20%, transparent 75%);
   mask-image: linear-gradient(#000 20%, transparent 75%);
 }
-/* Fades at the edges of carousels are drawn in the page colour: off. */
-html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .search-searchCategory-contentArea,
-html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .Root__main-view [data-shelf="carousel"] {
-  --carousel-start-chevron-gradient: rgba(var(--sai-panel-rgb, var(--spice-rgb-main)), .7);
-  --carousel-end-chevron-gradient: rgba(var(--sai-panel-rgb, var(--spice-rgb-main)), .7);
+/* Carousel edges (Home shelves, search): Spotify lays a 120px block in the page colour over each
+   end, a dark slab on a see-through page. Instead the cards themselves fade out at the edge, on
+   Spotify's own scroll timeline of the carousel, so an end that is reached has no fade. */
+@property --sai-cf-start { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --sai-cf-end { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes sai-cf-start { from { --sai-cf-start: 0px; } to { --sai-cf-start: 72px; } }
+@keyframes sai-cf-end { from { --sai-cf-end: 0px; } to { --sai-cf-end: 72px; } }
+html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .search-searchCategory-contentArea::before,
+html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .search-searchCategory-contentArea::after { display: none; }
+html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .search-searchCategory-contentArea > .search-searchCategory-categoryGrid {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--sai-cf-start), #000 calc(100% - var(--sai-cf-end)), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 var(--sai-cf-start), #000 calc(100% - var(--sai-cf-end)), transparent);
+  animation-name: sai-cf-start, sai-cf-end;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-direction: normal, reverse;
+  animation-timeline: --carousel-scroller, --carousel-scroller;
+  animation-range: var(--scrollAnimationRangeStart) var(--scrollAnimationRangeEnd),
+    calc(100% - var(--scrollAnimationRangeEnd)) calc(100% - var(--scrollAnimationRangeStart));
 }
 /* "Now playing", older layout: the veils over the video end in the solid page colour. */
 html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .main-nowPlayingView-contextItemInfo::before,
 html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .main-nowPlayingView-canvasVisualEnhancement::before,
 html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .main-nowPlayingView-canvasVisualEnhancement::after { opacity: .45; }
+/* "Now playing" with a moving picture (Canvas): Spotify hides its lower edge under the solid page
+   colour. Our panel is see-through, so the picture itself fades out, with the veils over it. */
+html:is([data-sai-gradient="on"], [data-sai-photo], [data-sai-theme="glass"]) .Root__right-sidebar [data-canvas-surface] {
+  -webkit-mask-image: linear-gradient(#000 55%, transparent 97%);
+  mask-image: linear-gradient(#000 55%, transparent 97%);
+}
 
 /* ------------------------------------------------------------- any look on
    Things Spotify colours by itself (from the cover of what is open) or leaves
@@ -431,6 +456,18 @@ html[data-sai-theme="glass"] .Root__main-view [data-encore-id="card"]:hover {
 html[data-sai-theme="glass"] {
   --sai-panel-rgb: 18,18,26;
   --sai-panel: .36;
+  /* Floating liquid glass: darker than the panels, so text stays readable over bright covers. */
+  --sai-float: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03) 50%, rgba(255,255,255,.06)), rgba(16,16,24,.5);
+  --sai-float-blur: blur(28px) saturate(1.6) brightness(.8);
+  --sai-float-shadow: 0 10px 30px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.17), inset 0 -1px 0 rgba(255,255,255,.05);
+  --sai-rim: rgba(255,255,255,.12);
+  /* The same glass for the top bar: at rest, under the pointer, switched on or pressed. Nothing
+     scrolls under the top bar, so it needs no blur. The rim is drawn inside (no outer shadow: the
+     box around the app button clips it to a square). */
+  --sai-top: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.03) 50%, rgba(255,255,255,.06)), rgba(16,16,24,.34);
+  --sai-top-hover: linear-gradient(180deg, rgba(255,255,255,.20), rgba(255,255,255,.10) 50%, rgba(255,255,255,.14)), rgba(16,16,24,.34);
+  --sai-top-on: linear-gradient(180deg, rgba(255,255,255,.38), rgba(255,255,255,.22) 50%, rgba(255,255,255,.28)), rgba(16,16,24,.2);
+  --sai-top-rim: inset 0 0 0 1px var(--sai-rim), inset 0 1px 0 rgba(255,255,255,.14);
   /* The see-through "raised" colours come from the rule for all looks, inside the panels only.
      Set here for the whole window they also made menus and pop-ups (which live outside the
      panels) see-through, with the page showing through their text. */
@@ -478,8 +515,7 @@ html[data-sai-theme="glass"] body::after {
 }
 html[data-sai-theme="glass"] .main-yourLibraryX-library,
 html[data-sai-theme="glass"] .Root__main-view,
-html[data-sai-theme="glass"] .Root__right-sidebar-peek,
-html[data-sai-theme="glass"] .Root__now-playing-bar {
+html[data-sai-theme="glass"] .Root__right-sidebar-peek {
   /* No blur here: what is behind these panels is already a blurred picture, so a second
      blur changes nothing visible and costs a full pass on every frame of scrolling. */
   border: 1px solid rgba(255,255,255,.10);
@@ -487,21 +523,176 @@ html[data-sai-theme="glass"] .Root__now-playing-bar {
   border-radius: 20px !important;
   overflow: hidden;
 }
-html[data-sai-theme="glass"] .Root__now-playing-bar { margin: 0 8px 8px; }
+/* The player bar is three capsules that float over the page: the song, the controls, the buttons.
+   The panels reach down to the bottom of the window and scroll under them. This is the one place in
+   the theme with a blur of what is behind: page content passes there, not only the backdrop.
+   The song's capsule is the box inside .main-nowPlayingBar-left (that one is a size container and
+   cannot shrink to its content). Equal sides keep the controls in the middle of the window. */
+html[data-sai-theme="glass"] .Root__top-container { padding-bottom: 0; } /* the gap above the empty bar row is the 8px */
+html[data-sai-theme="glass"] .Root__now-playing-bar {
+  position: absolute;
+  inset-inline: -3px; /* from the 8px inside of the window: 5px from its edges */
+  bottom: 11px;       /* about 10px from the bottom of the window (Spotify's grid ends a little below it) */
+  margin: 0;
+  padding: 0;
+  background: transparent !important;
+  pointer-events: none; /* the page between the capsules stays clickable */
+}
+html[data-sai-theme="glass"] .main-nowPlayingBar-nowPlayingBar { gap: 12px; height: 88px; }
+html[data-sai-theme="glass"] :is(.main-nowPlayingBar-left, .main-nowPlayingBar-right) { flex: 1 1 0; width: auto; min-width: min(340px, 30%); padding: 0; }
+html[data-sai-theme="glass"] .main-nowPlayingBar-center { flex: 0 1 1000px; width: auto; min-width: 0; max-width: none; padding: 15px 36px; }
+html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-nowPlaying, .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
+  box-sizing: border-box;
+  height: 88px;
+  border: 1px solid var(--sai-rim);
+  border-radius: 44px;
+  background: var(--sai-float);
+  backdrop-filter: var(--sai-float-blur);
+  box-shadow: var(--sai-float-shadow);
+  pointer-events: auto;
+}
+html[data-sai-theme="glass"] .main-nowPlayingWidget-nowPlaying { width: fit-content; max-width: min(100%, 440px); padding-inline: 16px 22px; }
+html[data-sai-theme="glass"] .main-nowPlayingBar-extraControls { flex: 0 1 auto; min-width: 0; padding: 0 22px; }
+/* A width, not only a flex basis: otherwise the slider does not count when the capsule takes its size from its content. */
+html[data-sai-theme="glass"] .main-nowPlayingBar-volumeBar { width: 125px; }
+/* Narrow windows: thinner padding, so the volume slider keeps a usable length. */
+@media (max-width: 1150px) {
+  html[data-sai-theme="glass"] .main-nowPlayingBar-extraControls { padding-inline: 9px; }
+  html[data-sai-theme="glass"] .main-nowPlayingBar-volumeBar { margin-inline-end: 0; }
+}
+/* Room at the end of every list, so its last rows can be scrolled out from under the capsules.
+   In the page and the right panel the boxes around the content are only as high as the window (the
+   content sticks out of them), so the room must be inside the content itself. */
+html[data-sai-theme="glass"] :is(
+  .Root__nav-bar [data-overlayscrollbars-viewport] > :first-child,
+  .Root__main-view .main-view-container__scroll-node-child > main > :last-child,
+  .Root__right-sidebar [data-overlayscrollbars-viewport] > :first-child > :last-child
+) { padding-bottom: 104px !important; }
+/* Spotify's short messages ("Added to ...") sit at the bottom of the panels: lift them above the capsules. */
+html[data-sai-theme="glass"] .notistack-SnackbarContainer { bottom: 105px; }
+/* The lyrics view without its controls: Spotify stretches it over the bar's row, which is empty here. */
+html[data-sai-theme="glass"] .Root__cinema-view.Root__cinema-view--controls-hidden { margin-bottom: 0; }
+html[data-sai-theme="glass"] .Root__top-container:has(> .Root__cinema-view--controls-hidden) :is(.main-nowPlayingWidget-nowPlaying, .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
+  border-color: transparent; background: none; box-shadow: none; backdrop-filter: none;
+}
+/* ---- Glass: the list under the search field. It lies over the page, so it is blurred glass
+   like the player's pieces, a little darker: it is all small text. */
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-searchInputWrapper [role="listbox"] > div {
+  border-radius: 20px !important;
+  background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03) 50%), rgba(16,16,24,.6) !important;
+  backdrop-filter: var(--sai-float-blur);
+  box-shadow: 0 16px 40px rgba(0,0,0,.4), inset 0 0 0 1px var(--sai-rim) !important;
+}
+html[data-sai-theme="glass"][data-sai-look] #global-nav-bar .main-globalNav-searchInputWrapper [role="listbox"],
+html[data-sai-theme="glass"][data-sai-look] #global-nav-bar .main-globalNav-searchInputWrapper [role="listbox"] :is(.encore-dark-theme, .encore-base-set) {
+  --spice-highlight: rgba(var(--spice-rgb-text), .1);
+  --spice-highlight-elevated: rgba(var(--spice-rgb-text), .14);
+  --background-highlight: rgba(var(--spice-rgb-text), .1);
+  --background-elevated-highlight: rgba(var(--spice-rgb-text), .14);
+}
+
+/* ---- Glass: menus (right click, "…", profile, shuffle and their sub-menus) and dialogs
+   ("Edit details", credits …). They lie over the page, so they are blurred glass like the list
+   under the search field, darker still: the page must not show through their text. */
+html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"],
+html[data-sai-theme="glass"] [data-tippy-root] .main-contextMenu-tippy:has(> [role="tooltip"]),
+html[data-sai-theme="glass"] .GenericModal__overlay [role="dialog"] > :first-child {
+  background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03) 50%), rgba(16,16,24,.72) !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,.45), inset 0 0 0 1px var(--sai-rim), inset 0 1px 0 rgba(255,255,255,.12) !important;
+}
+html[data-sai-theme="glass"] .GenericModal__overlay [role="dialog"] > :first-child,
+html[data-sai-theme="glass"] [data-tippy-root] .main-contextMenu-tippy:has(> [role="tooltip"]) { backdrop-filter: var(--sai-float-blur); }
+/* The blur of a menu sits on the box around it, not on the list: a sub-menu ("Add to playlist")
+   is placed inside the list, and a blur there makes the list the frame of the sub-menu, so the
+   list's own scrolling cut it off (it never showed). A sub-menu inside a blurred box cannot blur
+   the page itself, so it is nearly solid. */
+html[data-sai-theme="glass"] [data-tippy-root]:has(> #context-menu > ul[role="menu"]) { backdrop-filter: var(--sai-float-blur); border-radius: 14px; }
+html[data-sai-theme="glass"] [data-tippy-root] [data-tippy-root] > ul[role="menu"] {
+  background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.02) 50%), rgba(22,22,31,.96) !important;
+}
+html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] { border-radius: 14px !important; }
+/* Tooltips ("More options for …"): a small glass label. */
+html[data-sai-theme="glass"] [data-tippy-root] .main-contextMenu-tippy:has(> [role="tooltip"]) { border-radius: 10px !important; padding: 6px 10px !important; }
+html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] :is(button, a)[role^="menuitem"] { border-radius: 8px; }
+html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] :is(button, a)[role^="menuitem"]:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: rgba(255,255,255,.1) !important;
+}
+html[data-sai-theme="glass"] .GenericModal__overlay [role="dialog"] > :first-child { border-radius: 20px !important; }
+html[data-sai-theme="glass"] .GenericModal__overlay { background-color: rgba(0,0,0,.45) !important; }
+/* Fields inside a dialog: a quiet glass well with a hairline. */
+html[data-sai-theme="glass"] .GenericModal__overlay :is(input[type="text"], textarea) {
+  background-color: rgba(255,255,255,.06) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.1) !important;
+  border-radius: 10px !important;
+}
+html[data-sai-theme="glass"] .GenericModal__overlay :is(input[type="text"], textarea):focus {
+  background-color: rgba(255,255,255,.09) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28) !important;
+}
+/* The column titles of a track list, while stuck to the top: a glass strip like the top bar
+   instead of the solid surface. Scroll FPS measured with and without: within the noise. */
+@container scroll-state(stuck: top) {
+  html[data-sai-theme="glass"] .main-trackList-trackListHeader { border-bottom-color: transparent !important; }
+  html[data-sai-theme="glass"] .main-trackList-trackListHeader::before {
+    background: var(--sai-float);
+    backdrop-filter: var(--sai-float-blur);
+    box-shadow: var(--sai-float-shadow), inset 0 0 0 1px var(--sai-rim);
+    border-radius: 14px;
+    inset: 3px 6px;
+  }
+}
+
+/* ---- Glass: the top bar. One row of glass pieces, all 48px high: the menu with back / forward,
+   each button on its own, Home, the search field, the bell with friends, the avatar. All answer
+   the pointer the same way: the glass gets lighter (no growing: the app button would be clipped). */
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-historyButtonsWrapper { gap: 8px; }
+html[data-sai-theme="glass"] #global-nav-bar :is(.main-globalNav-historyButtons, .main-globalNav-contentRight > .main-actionButtons > .main-actionButtons) {
+  box-sizing: border-box; height: 48px; align-items: center; gap: 4px; border-radius: 24px; background: var(--sai-top); box-shadow: var(--sai-top-rim);
+}
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-historyButtons { padding: 0 8px !important; }
+/* (!important: Spotify writes this padding on the element itself.)
+   Spotify's own "..." menu is drawn by the window, over an empty 28px spacer before these buttons
+   (both sizes follow Spotify's zoom): the glass reaches back under it. Not on macOS, where the
+   window's round buttons are there instead. */
+html[data-sai-theme="glass"]:not(.spotify__os--is-macos) #global-nav-bar .main-globalNav-historyButtons {
+  --z: calc(var(--zoom-level, 100) / 100);
+  margin-inline-start: calc(-40px / var(--z) - 8px); padding-inline: calc(40px / var(--z) + 8px) 12px !important;
+  -webkit-app-region: drag; /* the window can still be moved by the corner around that menu */
+}
+html[data-sai-theme="glass"]:not(.spotify__os--is-macos) #global-nav-bar .main-globalNav-historyButtons > * { -webkit-app-region: no-drag; }
+/* Spotify keeps 52px for the macOS buttons; Spicetify gives that spacer and the 28px one the same name. */
+html[data-sai-theme="glass"].spotify__os--is-macos #global-nav-bar .main-globalNav-historyButtonsSpacer { width: calc(5200px / var(--zoom-level, 100)); }
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-contentRight > .main-actionButtons { gap: 8px; }
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-contentRight > .main-actionButtons > .main-actionButtons { padding: 0 6px; }
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-contentRight > .main-actionButtons > .main-actionButtons > button { width: 36px; height: 36px; border-radius: 50%; transform: none !important; opacity: 1 !important; transition: background-color .15s, color .15s; }
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-contentRight > .main-actionButtons > .main-actionButtons > button:hover { background: rgba(var(--spice-rgb-text), .12); }
+/* Both put themselves right after the app button, whichever comes last: a fixed order. */
+html[data-sai-theme="glass"] #global-nav-bar #sai-stage-btn { order: 2; width: 48px; height: 48px; margin: 0; }
+html[data-sai-theme="glass"] #global-nav-bar #sai-festive-chip { order: 3; height: 48px; margin: 0; padding: 0 18px 0 14px; border: 0; border-radius: 24px; backdrop-filter: none; }
+html[data-sai-theme="glass"] #global-nav-bar :where(.custom-navlinks-scrollable_container button, #sai-stage-btn, #sai-festive-chip, [data-testid="user-widget-link"], .main-globalNav-searchContainer > button),
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-searchInputWrapper input { background: var(--sai-top) !important; box-shadow: var(--sai-top-rim) !important; }
+html[data-sai-theme="glass"] #global-nav-bar :where(.custom-navlinks-scrollable_container button, #sai-stage-btn, #sai-festive-chip, [data-testid="user-widget-link"], .main-globalNav-searchContainer > button) { transform: none !important; opacity: 1 !important; }
+html[data-sai-theme="glass"] #global-nav-bar :where(.custom-navlinks-scrollable_container button, #sai-stage-btn, #sai-festive-chip, [data-testid="user-widget-link"], .main-globalNav-searchContainer > button):hover,
+html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-searchInputWrapper input:is(:hover, :focus) { background: var(--sai-top-hover) !important; }
+/* Pressed, or its page / mode is open. */
+html[data-sai-theme="glass"] #global-nav-bar :where(.custom-navlinks-scrollable_container button, #sai-stage-btn, #sai-festive-chip, [data-testid="user-widget-link"], .main-globalNav-searchContainer > button):active,
+html[data-sai-theme="glass"] #global-nav-bar .custom-navlinks-scrollable_container button.main-globalNav-navLinkActive,
+html[data-sai-theme="glass"][data-sai-stage] #global-nav-bar #sai-stage-btn { background: var(--sai-top-on) !important; color: #fff !important; }
 html[data-sai-theme="glass"] .main-entityHeader-backgroundColor { opacity: .28; }
 html[data-sai-theme="glass"] .main-nowPlayingView-section { border-radius: 16px !important; border: 1px solid rgba(255,255,255,.08); }
 html[data-sai-theme="glass"] .main-trackList-trackListRow { border-radius: 12px !important; }
 html[data-sai-theme="glass"] .main-image-image,
 html[data-sai-theme="glass"] .main-trackList-rowImage { border-radius: 10px !important; }
 html[data-sai-theme="glass"] .main-entityHeader-image { border-radius: 18px !important; box-shadow: 0 18px 50px rgba(0,0,0,.5) !important; }
-html[data-sai-theme="glass"] .main-nowPlayingWidget-coverArt img { border-radius: 12px !important; }
+html[data-sai-theme="glass"] .main-nowPlayingWidget-coverArt img { border-radius: 16px !important; }
 /* The frames around those pictures (with a light background and a shadow) keep Spotify's
    smaller corners: give them the same rounding, or their corners show around the picture. */
 html[data-sai-theme="glass"] .x-entityImage-imageContainer { border-radius: 10px !important; }
-html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-coverArtContainer, .main-nowPlayingWidget-coverArt, .main-nowPlayingWidget-coverArt .cover-art) { border-radius: 12px !important; }
-html[data-sai-theme="glass"] :is(.view-homeShortcutsGrid-imageWrapper, .view-homeShortcutsGrid-imageContainer) { border-radius: 10px !important; }
-/* The Home shortcut card gets the same rounding as its cover, so their corners line up. */
-html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut { border-radius: 10px !important; overflow: hidden; }
+html[data-sai-theme="glass"] :is(.main-coverSlotCollapsed-container, .main-nowPlayingWidget-coverArtContainer, .main-nowPlayingWidget-coverArt, .main-nowPlayingWidget-coverArt .cover-art) { border-radius: 16px !important; }
+/* The Home shortcut card is rounder (24px, the owner asked); its cover takes the same corners
+   on the left, where they meet the card's edge, and smaller ones on the right. */
+html[data-sai-theme="glass"] :is(.view-homeShortcutsGrid-imageWrapper, .view-homeShortcutsGrid-imageContainer, .view-homeShortcutsGrid-image) { border-radius: 24px 10px 10px 24px !important; }
+html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut { border-radius: 24px !important; overflow: hidden; }
 /* Any other box directly around a cover (cards on Home paint it in the cover's main colour while
    the picture loads; their class names change with every Spotify version). No specificity, so
    the player bar's 12 px above wins. */
@@ -509,7 +700,19 @@ html[data-sai-theme="glass"] :where(:has(> img.main-image-image)) { border-radiu
 /* Artists stay round, as in stock Spotify (their picture and its box). */
 html[data-sai-theme="glass"] .main-cardImage-circular :is(.main-image-image, :has(> img.main-image-image)), html[data-sai-theme="glass"] img.main-cardImage-circular { border-radius: 50% !important; }
 html[data-sai-theme="glass"] :is(.main-actionBar-ActionBarPlayButtonContainer, .main-playButton-PlayButton) [class*="button-primary__inner"] { box-shadow: 0 8px 26px rgba(0,0,0,.4) !important; }
-html[data-sai-theme="glass"] .main-connectBar-connectBar { background: rgba(255,255,255,.14) !important; color: #fff !important; border-radius: 0 0 20px 20px; }
+/* "Playing on ...": a quiet line inside the right capsule, under its buttons (as the progress bar
+   sits under the player's buttons). Spotify draws it outside that capsule, so it is laid over it. */
+html[data-sai-theme="glass"] .main-connectBar-connectBar {
+  position: absolute; bottom: 13px; inset-inline-end: 0; box-sizing: border-box; width: min(340px, 30%); height: 16px; padding: 0 24px;
+  justify-content: center; background: none !important; color: #fff !important; opacity: .75; pointer-events: none;
+}
+html[data-sai-theme="glass"] .main-connectBar-connectBar:hover { opacity: 1; }
+html[data-sai-theme="glass"] .main-connectBar-connectBar > svg { flex: none; width: 12px; height: 12px; margin-inline-end: 6px; }
+html[data-sai-theme="glass"] .main-connectBar-connectBar > button { min-width: 0; pointer-events: auto; }
+html[data-sai-theme="glass"] .main-connectBar-connectBar > button span { font-size: 11px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-sai-theme="glass"] .main-nowPlayingBar-nowPlayingBar:has(+ .main-connectBar-connectBar) .main-nowPlayingBar-extraControls { padding-bottom: 20px; }
+/* The right capsule is 305px wide there (smaller padding, see above): the line stays in its middle. */
+@media (max-width: 1150px) { html[data-sai-theme="glass"] .main-connectBar-connectBar { width: min(305px, 30%); } }
 html[data-sai-theme="glass"] .main-connectBar-connectBar * { color: #fff !important; fill: #fff !important; }
 
 /* Rows of the "What's New" feed are painted in the page's solid colour: glass like the cards. */
@@ -577,3 +780,64 @@ html[data-sai-theme="glass"] :is(.main-entityHeader-title, .main-entityHeader-ti
   font-weight: 700 !important;
   letter-spacing: -.01em !important;
 }
+
+/* ---- Glass: buttons, chips and Home shortcuts in the same glass as the top bar.
+   Three looks for the whole app: a glass pill, a lit pill for what is chosen, and a glossy white
+   for the one main action (Play, Save). The pills are only a step lighter than the panel, with a
+   faint top rim and no shadow under them, so they sit in the glass instead of lying on it (a
+   brighter first try with a drop shadow looked stuck on). No blur: the panel under them is
+   already blurred, a blur here would only cost frames. */
+html[data-sai-theme="glass"] {
+  --sai-pill: linear-gradient(180deg, rgba(255,255,255,.065), rgba(255,255,255,.04));
+  --sai-pill-hover: linear-gradient(180deg, rgba(255,255,255,.11), rgba(255,255,255,.08));
+  --sai-pill-on: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.15));
+  --sai-pill-shadow: inset 0 1px 0 rgba(255,255,255,.06), inset 0 0 0 1px rgba(255,255,255,.04);
+  --sai-pill-shadow-on: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.07);
+  --sai-gloss: linear-gradient(180deg, #fff, #f0f0f3);
+  --sai-gloss-shadow: inset 0 -1px 0 rgba(0,0,0,.06), 0 6px 18px rgba(0,0,0,.32);
+}
+/* Glass pills: chips (Home, library, search), translucent buttons (Add, Name & details),
+   outlined ones (Make private), the library's Create. */
+html[data-sai-theme="glass"] [data-encore-id="chip"] > [class*="chip__inner"],
+html[data-sai-theme="glass"] [class*="button-primary__inner"][class*="over-media-set"],
+html[data-sai-theme="glass"] [data-encore-id="buttonSecondary"],
+html[data-sai-theme="glass"] .Root__nav-bar button[aria-label="Create"] {
+  background: var(--sai-pill) !important;
+  box-shadow: var(--sai-pill-shadow) !important;
+  border-color: transparent !important;
+  transition: background .15s, box-shadow .15s;
+}
+html[data-sai-theme="glass"] [data-encore-id="chip"]:hover > [class*="chip__inner"],
+html[data-sai-theme="glass"] button:hover > [class*="button-primary__inner"][class*="over-media-set"],
+html[data-sai-theme="glass"] [data-encore-id="buttonSecondary"]:hover,
+html[data-sai-theme="glass"] .Root__nav-bar button[aria-label="Create"]:hover {
+  background: var(--sai-pill-hover) !important;
+}
+/* The chosen chip ("All", a library filter): lit glass with white text, not a white slab. */
+html[data-sai-theme="glass"] [data-encore-id="chip"][aria-checked="true"] > [class*="chip__inner"] {
+  background: var(--sai-pill-on) !important;
+  box-shadow: var(--sai-pill-shadow-on) !important;
+  color: #fff !important;
+}
+/* The main action: glossy white, the only solid thing on the page. */
+html[data-sai-theme="glass"] [class*="button-primary__inner"]:is([class*="bright-accent-set"], [class*="inverted-light-set"]) {
+  background: var(--sai-gloss) !important;
+  box-shadow: var(--sai-gloss-shadow) !important;
+}
+/* Icon buttons next to Play (shuffle, download, invite, …): bare icons, a glass circle only
+   under the pointer (five circles in a row would crowd the bar). */
+html[data-sai-theme="glass"] .main-actionBar-ActionBarRow [data-encore-id="buttonTertiary"] { position: relative; isolation: isolate; }
+html[data-sai-theme="glass"] .main-actionBar-ActionBarRow [data-encore-id="buttonTertiary"]::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none;
+  left: 50%; top: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%;
+  background: var(--sai-pill-hover); box-shadow: var(--sai-pill-shadow);
+  opacity: 0; transition: opacity .15s;
+}
+html[data-sai-theme="glass"] .main-actionBar-ActionBarRow [data-encore-id="buttonTertiary"]:is(:hover, :focus-visible)::before { opacity: 1; }
+/* Home shortcuts: glass cards. */
+html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut {
+  background: var(--sai-pill) !important;
+  box-shadow: var(--sai-pill-shadow) !important;
+  transition: background .15s;
+}
+html[data-sai-theme="glass"] .view-homeShortcutsGrid-shortcut:hover { background: var(--sai-pill-hover) !important; }
