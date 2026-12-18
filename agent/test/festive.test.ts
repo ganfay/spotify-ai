@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { warmLights } from "../src/core/festive-art";
 import { hatPath, restChain, stepChain } from "../src/core/festive-hat";
-import { beatsOf, chipParts, chipText, chipTitle, FESTIVE_DEFAULT, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
+import { beatsOf, chipParts, chipText, chipTitle, FESTIVE_DEFAULT, loadFestive, nextBeat, sleighAllowed, swingStep, untilNewYear } from "../src/core/festive";
 
 test("time until New Year", () => {
   const left = untilNewYear(new Date(2026, 11, 11, 20, 30, 15));
@@ -49,8 +49,17 @@ test("top-bar chip in parts: picture, value, word", () => {
   assert.deepEqual(parts(new Date(2027, 0, 2), "de"), { icon: "star", value: "2027", unit: "" });
 });
 
-test("New Year mode moves fully unless asked to be calm", () => {
-  assert.equal(FESTIVE_DEFAULT.calm, false);
+test("New Year mode is calm by default, also for settings saved before that; a later choice is kept", () => {
+  const load = (saved: object) => {
+    (globalThis as any).localStorage = { getItem: () => JSON.stringify(saved) };
+    try { return loadFestive()!; } finally { delete (globalThis as any).localStorage; }
+  };
+  assert.equal(FESTIVE_DEFAULT.calm, true);
+  assert.equal(load({ snow: 3, calm: false }).calm, true);
+  assert.equal(load({}).calm, true);
+  assert.equal(load({ ...FESTIVE_DEFAULT, calm: false }).calm, false);
+  assert.equal(load(load({ snow: 1 })).calm, true);
+  assert.equal(load({ snow: 1, calm: false }).snow, 1);
 });
 
 test("beats: parsing and finding the next one", () => {

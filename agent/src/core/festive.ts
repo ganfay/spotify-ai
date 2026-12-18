@@ -29,11 +29,13 @@ export interface Festive {
   sleigh: boolean;
   /** Days until New Year in the top bar; fireworks at midnight. */
   countdown: boolean;
-  /** Calm motion: less snow, no puffs, the lights and hats hang still. Off by default (festive-motion.ts). */
+  /** Calm motion: no puffs, the lights and hats hang still (the amount of snow is the level's). On by default (festive-motion.ts). */
   calm: boolean;
+  /** Set once calm motion is the default: an older saved setting without it becomes calm too (decision 43). */
+  v?: number;
 }
 
-export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, frost: true, pulse: true, hats: true, sleigh: true, countdown: true, calm: false };
+export const FESTIVE_DEFAULT: Festive = { snow: 2, lights: true, frost: true, pulse: true, hats: true, sleigh: true, countdown: true, calm: true, v: 2 };
 
 export function loadFestive(): Festive | null {
   try {
@@ -50,7 +52,9 @@ export function loadFestive(): Festive | null {
       hats: f.hats !== false,
       sleigh: f.sleigh !== false,
       countdown: f.countdown !== false,
-      calm: f.calm === true,
+      // Before v 2 every saved setting held "calm: false", chosen or not: those start calm once.
+      calm: (f.v ?? 1) < 2 || f.calm !== false,
+      v: 2,
     };
   } catch {
     return null;
@@ -303,6 +307,19 @@ const COLORS = ["#ffd27a", "#ffb347", "#fff1d6", "#ff8a5c", "#ffe08a", "#f4a9a0"
 interface Flake { x: number; y: number; k: number; fall: number; vx: number; vy: number; swing: number; phase: number; phase2: number; freq: number; layer: number; rot: number; spin: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string; rocket: boolean; target?: number }
 
+/** In the Glass theme the player bar is three pieces: where each can hold snow (not on its round corners). */
+function glassPieces(): [number, number][] | null {
+  if (document.documentElement.getAttribute("data-sai-theme") !== "glass") return null;
+  const spans: [number, number][] = [];
+  for (const name of ["main-nowPlayingWidget-nowPlaying", "main-nowPlayingBar-center", "main-nowPlayingBar-extraControls"]) {
+    const r = document.querySelector(`.Root__now-playing-bar .${name}`)?.getBoundingClientRect();
+    if (r && r.width > 100) spans.push([r.left + 36, r.right - 36]);
+  }
+  // From left to right, as drawDrift() walks them: in right-to-left languages the song is on the right.
+  spans.sort((a, b) => a[0] - b[0]);
+  return spans.length ? spans : null;
+}
+
 class Sky {
   private canvas = document.createElement("canvas");
   private ctx = this.canvas.getContext("2d")!;
@@ -312,7 +329,8 @@ class Sky {
   private drift: number[] = [];
   private driftFill: CanvasGradient | null = null;
   private driftFor = -1;
-  private bar = { top: Infinity, left: 0, right: 0 };
+  /** Where snow settles: the top edge and the stretches of it that hold snow (Glass has three pieces). */
+  private bar: { top: number; spans: [number, number][] } = { top: Infinity, spans: [] };
   private mouse = { x: -999, y: -999 };
   private playing = true;
   private frame = 0;
@@ -348,7 +366,9 @@ class Sky {
     const watch = setInterval(() => {
       // Snow settles on the player bar, or on the bottom edge of the window when the bar is hidden.
       const bar = document.querySelector(".Root__now-playing-bar")?.getBoundingClientRect();
-      const ledge = bar && bar.height > 0 && !immersive() ? { top: bar.top, left: bar.left, right: bar.right } : { top: innerHeight, left: 0, right: innerWidth };
+      const ledge: typeof this.bar = bar && bar.height > 0 && !immersive()
+        ? { top: bar.top, spans: glassPieces() ?? [[bar.left, bar.right]] }
+        : { top: innerHeight, spans: [[0, innerWidth]] };
       if (Math.abs(ledge.top - this.bar.top) > 20) this.drift.fill(0);
       this.bar = ledge;
       // Spicetify's isPlaying throws until Spotify's player has a state (right after start).
@@ -360,8 +380,9 @@ class Sky {
     this.stops.push(() => clearInterval(watch));
     // A new song: snow bursts out of its cover.
     const songchange = () => {
+      if (!this.wanted || reduced() || immersive()) return; // before measuring: that forces a layout
       const cover = document.querySelector(".main-nowPlayingWidget-coverArt")?.getBoundingClientRect();
-      if (cover && this.wanted && !reduced() && !immersive()) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
+      if (cover) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
     };
     this.stops.push(onPlayer("songchange", songchange));
     this.wake();
@@ -377,8 +398,8 @@ class Sky {
   }
 
   setLevel(level: number) {
-    const less = reduced() ? 0.4 : 1;
-    this.wanted = Math.round((FLAKES[level] ?? 0) * less);
+    // Calm motion leaves the amount alone: it is chosen with the level (decision 45).
+    this.wanted = FLAKES[level] ?? 0;
     this.flakes = this.flakes.slice(0, this.wanted);
     while (this.flakes.length < this.wanted) this.flakes.push(this.flake(true));
     if (!this.wanted) this.drift.fill(0);
@@ -503,7 +524,7 @@ class Sky {
       // Landing on the player bar: the flake becomes part of the snowdrift.
       if (l.lands) {
         const c = Math.floor(f.x / col);
-        const onBar = f.x > this.bar.left && f.x < this.bar.right && this.drift[c] !== undefined;
+        const onBar = this.drift[c] !== undefined && this.bar.spans.some(([l, r]) => f.x > l && f.x < r);
         if (onBar && f.y >= this.bar.top - this.drift[c]! && f.y < this.bar.top + 12) {
           this.drift[c] = Math.min(7, this.drift[c]! + l.r * 0.12);
           if (this.drift[c - 1] !== undefined) this.drift[c - 1] = Math.min(7, this.drift[c - 1]! + l.r * 0.05);
@@ -552,22 +573,29 @@ class Sky {
       this.driftFill.addColorStop(1, "rgba(214,228,245,.6)");
     }
     ctx.fillStyle = this.driftFill!;
-    ctx.beginPath();
-    ctx.moveTo(this.bar.left * s, this.bar.top * s);
-    let px = this.bar.left, py = this.bar.top;
-    for (let c = 0; c < this.drift.length; c++) {
-      const x = c * col + col / 2;
-      if (x < this.bar.left || x > this.bar.right) continue;
-      this.drift[c] = Math.max(0, this.drift[c]! - 0.0012 * step);
-      const y = this.bar.top - this.drift[c]!;
-      // A curve through the middles between the columns: no steps on the top of the snow.
-      ctx.quadraticCurveTo(px * s, py * s, ((px + x) / 2) * s, ((py + y) / 2) * s);
-      px = x;
-      py = y;
+    const top = this.bar.top;
+    let c = 0;
+    for (const [left, right] of this.bar.spans) {
+      // Between the pieces there is nothing to lie on.
+      for (; c < this.drift.length && c * col + col / 2 < left; c++) this.drift[c] = 0;
+      ctx.beginPath();
+      ctx.moveTo(left * s, top * s);
+      let px = left, py = top;
+      for (; c < this.drift.length; c++) {
+        const x = c * col + col / 2;
+        if (x > right) break;
+        this.drift[c] = Math.max(0, this.drift[c]! - 0.0012 * step);
+        const y = top - this.drift[c]!;
+        // A curve through the middles between the columns: no steps on the top of the snow.
+        ctx.quadraticCurveTo(px * s, py * s, ((px + x) / 2) * s, ((py + y) / 2) * s);
+        px = x;
+        py = y;
+      }
+      ctx.lineTo(right * s, top * s);
+      ctx.closePath();
+      ctx.fill();
     }
-    ctx.lineTo(this.bar.right * s, this.bar.top * s);
-    ctx.closePath();
-    ctx.fill();
+    for (; c < this.drift.length; c++) this.drift[c] = 0;
   }
 
   private drawFireworks(now: number, step: number) {

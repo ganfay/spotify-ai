@@ -44,28 +44,43 @@ const THEMES_NOW = ["glass"];
 /** Stops following the playing song's cover (set while a theme that uses it is on). */
 let stopCover: (() => void) | null = null;
 
-/** Keeps --sai-cover pointing at the cover of the playing song. Runs only for themes that ask for it. */
-function followCover(root: HTMLElement): () => void {
+/**
+ * Keeps the cover of the playing song behind the Glass theme. Runs only for themes that ask for it.
+ * It is written into one rule for the backdrop alone, not as --sai-cover on <html>: a variable there
+ * is inherited, so every new song made the browser restyle the whole page (55-80 ms).
+ */
+function followCover(): () => void {
+  const style = document.createElement("style");
+  style.id = "sai-cover-rule";
+  style.textContent = 'html[data-sai-theme="glass"] body::after{}';
+  document.head.append(style);
+  const rule = style.sheet!.cssRules[0] as CSSStyleRule;
   const player = () => (window as unknown as { Spicetify?: any }).Spicetify?.Player;
   const set = () => {
     const meta = player()?.data?.item?.metadata;
     const raw: unknown = meta?.image_xlarge_url || meta?.image_url;
     if (typeof raw !== "string" || !raw) return;
     const url = raw.startsWith("http") ? raw : `https://i.scdn.co/image/${raw.split(":").pop()}`;
-    if (/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_.-]+$/.test(url)) root.style.setProperty("--sai-cover", `url(${url})`);
+    if (/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_.-]+$/.test(url)) rule.style.setProperty("background-image", `url(${url})`, "important");
   };
-  // Spotify's player object appears a moment after start.
+  // Spotify's player object appears a moment after start, and the song in it a moment later,
+  // without a songchange event.
   let tries = 0;
+  let listening = false;
   const timer = setInterval(() => {
-    if (player()?.addEventListener) {
-      clearInterval(timer);
+    if (!listening && player()?.addEventListener) {
+      listening = true;
       player().addEventListener("songchange", set);
+    }
+    if (listening && player().data?.item) {
+      clearInterval(timer);
       set();
     } else if (++tries > 120) clearInterval(timer);
   }, 500);
   return () => {
     clearInterval(timer);
     player()?.removeEventListener?.("songchange", set);
+    style.remove();
   };
 }
 
@@ -74,6 +89,9 @@ export function applyAppearance(look: Appearance | null): void {
   const root = document.documentElement;
   stopCover?.();
   stopCover = null;
+  // The startup extension and the app each have a copy of this file: the other one's rule goes too
+  // (it then writes into a rule that is no longer on the page).
+  document.getElementById("sai-cover-rule")?.remove();
   // Remove whatever an earlier call set.
   for (const name of Array.from(root.style)) {
     if (name.startsWith("--spice-") || name.startsWith("--sai-")) root.style.removeProperty(name);
@@ -125,6 +143,6 @@ export function applyAppearance(look: Appearance | null): void {
   // colours and becomes a plain look instead of a half-styled theme.
   if (look.theme && THEMES_NOW.includes(look.theme)) {
     root.setAttribute("data-sai-theme", look.theme);
-    if (look.cover && !photo) stopCover = followCover(root);
+    if (look.cover && !photo) stopCover = followCover();
   }
 }

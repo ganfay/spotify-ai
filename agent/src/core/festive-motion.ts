@@ -1,4 +1,4 @@
-// Calm motion for New Year mode: less snow, no puffs, the bulbs and hats hang still.
+// Calm motion for New Year mode: no puffs, the bulbs and hats hang still (the snow level sets the amount).
 // New Year mode is something the owner turns on on purpose, so it follows its own switch
 // (Festive.calm), not the system's "reduce motion". Windows reports "reduce motion" whenever
 // "Animation effects" is off in its settings, which many people switch off for speed or
