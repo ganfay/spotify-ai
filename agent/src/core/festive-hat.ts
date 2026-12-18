@@ -149,7 +149,9 @@ const SPOTS: Spot[] = [
   {
     // The cover of the playing track in the player bar (bottom left), hung on its top-left
     // corner: the brim runs across the corner and the hat leans out over it.
-    find: () => document.querySelector(".main-nowPlayingWidget-coverArt") ?? document.querySelector('[data-testid="now-playing-widget"] img'),
+    find: () => document.querySelector(".main-nowPlayingWidget-coverArt")
+      ?? document.querySelector('.Root__now-playing-bar :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"]) [data-testid="cover-art-container"]')
+      ?? document.querySelector(':is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"]) img'),
     place: (r) => ({ size: r.width * 0.72, x: r.left + r.width * 0.16, y: r.top + r.width * 0.16, tilt: -38 }),
     mirror: false,
   },

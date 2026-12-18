@@ -8,6 +8,7 @@
 import { bulbSvg, SLEIGH_SVG, warmLights, type Bulb } from "./festive-art";
 import { frost, FROST_STYLE, GLASS_CARDS } from "./festive-frost";
 import { HAT_STYLE, hats } from "./festive-hat";
+import { captionWidth } from "./caption";
 import { reduced, setCalm } from "./festive-motion";
 
 export const FESTIVE_KEY = "spotify-ai:festive";
@@ -140,133 +141,6 @@ export function chipTitle(left: Left, lang: string): string {
 // ---- Shared helpers ----
 
 const spicetify = () => (window as unknown as { Spicetify?: any }).Spicetify;
-/**
- * How wide the window's own buttons (minimise, maximise, close) are in the top-right corner.
- * Only Windows draws them over the page; Spotify keeps 135 system pixels free for them,
- * which its zoom (--zoom-level, in per cent) turns into fewer or more CSS pixels. 0 elsewhere.
- */
-function captionWidth(): number {
-  const windows = document.querySelector(".spotify__os--is-windows") ?? (/Windows/.test(navigator.userAgent) ? document.body : null);
-  if (!windows) return 0;
-  const zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom-level")) || 100;
-  return Math.round(135 / (zoom / 100));
-}
-
-/**
- * The window's own buttons, through Spotify's desktop services: hiding the system ones (Windows
- * paints a dark box behind them that no style can reach) and minimising, maximising and closing
- * the window. The requests are tiny protobuf messages, all { state: int32 = 1 }:
- * spotify.desktop.window_state_esperanto.proto.DesktopWindowState (Spotify 1.3.13). Null when
- * this Spotify has none of it; then the system buttons stay.
- */
-interface WindowApi { show: (on: boolean) => Promise<unknown>; hold: (on: boolean) => void; state: () => Promise<number>; set: (state: number) => Promise<unknown>; close: () => Promise<unknown> }
-const WINDOW_SERVICE = "spotify.desktop.window_state_esperanto.proto.DesktopWindowState";
-export const WINDOW_STATE = { normal: 1, maximized: 2, minimized: 3 } as const;
-function windowApi(): WindowApi | null {
-  const native = spicetify()?.Platform?.NativeAPI;
-  const transport = native?._updateUiClient?.transport;
-  if (typeof native?.setWindowButtonsVisibility !== "function" || typeof transport?.callSingle !== "function") return null;
-  const call = (method: string, payload: number[] = []) => transport.callSingle({ service: WINDOW_SERVICE, method, payload: new Uint8Array(payload) }) as Promise<Uint8Array>;
-  // Spotify shows its buttons again itself when its lyrics / now-playing view closes
-  // (setWindowButtonsVisibility(true), xpui 1.3.13). While ours are on, that call is held back.
-  const original = native.setWindowButtonsVisibility;
-  const own = original.bind(native);
-  return {
-    show: (on) => own(on),
-    hold: (on) => {
-      if (on) native.setWindowButtonsVisibility = (_wanted: boolean) => own(false);
-      else if (native.setWindowButtonsVisibility !== original) native.setWindowButtonsVisibility = original;
-    },
-    state: async () => { const r = await call("GetWindowState"); return r?.[0] === 8 ? (r[1] ?? 0) : 0; },
-    set: (state) => call("SetWindowState", [8, state]),
-    close: () => call("CloseWindow"),
-  };
-}
-
-const CAPTION_ICONS = {
-  min: '<svg viewBox="0 0 10 10"><path d="M0 5.5h10" stroke="currentColor" stroke-width="1"/></svg>',
-  max: '<svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9" rx="1.2" fill="none" stroke="currentColor" stroke-width="1"/></svg>',
-  restore: '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y="2.5" width="7" height="7" rx="1.1"/><path d="M2.5 2.5V1.6C2.5 1 3 .5 3.6 .5h4.8C9 .5 9.5 1 9.5 1.6v4.8c0 .6-.5 1.1-1.1 1.1H7.5"/></svg>',
-  close: '<svg viewBox="0 0 10 10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor" stroke-width="1.05"/></svg>',
-};
-
-/**
- * Our own minimise / maximise / close in the glass capsule, in place of the system buttons.
- * They appear only once Spotify has answered for the window; if anything fails later, the
- * system buttons come back. Returns how to undo it.
- */
-function ownCaption(capsule: HTMLElement): () => void {
-  let api: WindowApi | null = null, alive = true, hidden = false;
-  const giveBack = () => {
-    api?.hold(false);
-    if (hidden) void api?.show(true).catch(() => {});
-    hidden = false;
-    capsule.classList.remove("own");
-    capsule.replaceChildren();
-  };
-  const button = (kind: keyof typeof CAPTION_ICONS, label: string, act: () => Promise<unknown>) => {
-    const b = document.createElement("button");
-    b.className = `sai-caption-btn ${kind}`;
-    b.setAttribute("aria-label", label);
-    b.innerHTML = CAPTION_ICONS[kind];
-    b.addEventListener("click", () => { act().catch((e) => { console.warn("[spotify-ai] window button:", e); giveBack(); }); });
-    return b;
-  };
-  let maxBtn: HTMLButtonElement | null = null;
-  const sync = async () => {
-    if (!api || !maxBtn) return;
-    const max = (await api.state().catch(() => 0)) === WINDOW_STATE.maximized;
-    maxBtn.innerHTML = CAPTION_ICONS[max ? "restore" : "max"];
-    maxBtn.setAttribute("aria-label", max ? "Restore" : "Maximize");
-  };
-  // Spicetify fills Platform a moment after start: wait for it (up to a minute).
-  let tries = 0;
-  const look = setInterval(async () => {
-    if (++tries > 120 || !alive) { clearInterval(look); return; }
-    const found = windowApi();
-    if (!found) return;
-    clearInterval(look);
-    try {
-      await found.state(); // Spotify answers for this window: the buttons will work
-      if (!alive) return;
-      api = found;
-      api.hold(true);
-      await api.show(false);
-      hidden = true;
-      maxBtn = button("max", "Maximize", async () => api!.set((await api!.state()) === WINDOW_STATE.maximized ? WINDOW_STATE.normal : WINDOW_STATE.maximized));
-      capsule.replaceChildren(
-        button("min", "Minimize", () => api!.set(WINDOW_STATE.minimized)),
-        maxBtn,
-        button("close", "Close", () => api!.close()),
-      );
-      capsule.classList.add("own");
-      void sync();
-    } catch (e) {
-      console.warn("[spotify-ai] own window buttons not available:", e);
-      giveBack();
-    }
-  }, 500);
-  // In case Spotify shows its buttons some other way: hidden again when the window changes
-  // or Spotify's lyrics / now-playing view opens or closes.
-  const rehide = () => { if (hidden) void api?.show(false).catch(() => {}); };
-  const onResize = () => { void sync(); rehide(); };
-  addEventListener("resize", onResize, { passive: true });
-  let cinema = false;
-  const watchCinema = setInterval(() => {
-    const now = !!document.querySelector(".Root__cinema-view");
-    if (now !== cinema) { cinema = now; setTimeout(rehide, 400); }
-  }, 1000);
-  addEventListener("beforeunload", giveBack);
-  return () => {
-    alive = false;
-    clearInterval(look);
-    clearInterval(watchCinema);
-    removeEventListener("resize", onResize);
-    removeEventListener("beforeunload", giveBack);
-    giveBack();
-  };
-}
-
 /** Spotify hides its controls (lyrics or full screen after a few seconds without the mouse). */
 const immersive = () => document.documentElement.hasAttribute("data-sai-immersive");
 
@@ -307,12 +181,17 @@ const COLORS = ["#ffd27a", "#ffb347", "#fff1d6", "#ff8a5c", "#ffe08a", "#f4a9a0"
 interface Flake { x: number; y: number; k: number; fall: number; vx: number; vy: number; swing: number; phase: number; phase2: number; freq: number; layer: number; rot: number; spin: number }
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; color: string; rocket: boolean; target?: number }
 
+/** The song in the player bar and its cover: class names up to Spotify 1.3.13, test ids from 1.3.14
+ * (the song's box lost its class name there). */
+export const SONG_PIECE = '.main-nowPlayingWidget-nowPlaying, :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"])';
+export const PLAYER_COVER = '.main-nowPlayingWidget-coverArt, .Root__now-playing-bar :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"]) [data-testid="cover-art-container"]';
+
 /** In the Glass theme the player bar is three pieces: where each can hold snow (not on its round corners). */
 function glassPieces(): [number, number][] | null {
   if (document.documentElement.getAttribute("data-sai-theme") !== "glass") return null;
   const spans: [number, number][] = [];
-  for (const name of ["main-nowPlayingWidget-nowPlaying", "main-nowPlayingBar-center", "main-nowPlayingBar-extraControls"]) {
-    const r = document.querySelector(`.Root__now-playing-bar .${name}`)?.getBoundingClientRect();
+  for (const piece of [SONG_PIECE, ".main-nowPlayingBar-center", ".main-nowPlayingBar-extraControls"]) {
+    const r = document.querySelector(`.Root__now-playing-bar :is(${piece})`)?.getBoundingClientRect();
     if (r && r.width > 100) spans.push([r.left + 36, r.right - 36]);
   }
   // From left to right, as drawDrift() walks them: in right-to-left languages the song is on the right.
@@ -381,7 +260,7 @@ class Sky {
     // A new song: snow bursts out of its cover.
     const songchange = () => {
       if (!this.wanted || reduced() || immersive()) return; // before measuring: that forces a layout
-      const cover = document.querySelector(".main-nowPlayingWidget-coverArt")?.getBoundingClientRect();
+      const cover = document.querySelector(PLAYER_COVER)?.getBoundingClientRect();
       if (cover) this.puff(cover.left + cover.width / 2, cover.top + cover.height / 2, 24, 3.2);
     };
     this.stops.push(onPlayer("songchange", songchange));
@@ -716,15 +595,6 @@ const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(sv
 const STYLE = `
 #sai-festive-lights{position:fixed;left:0;top:0;width:100vw;height:64px;pointer-events:none;z-index:2147483001}
 #sai-festive-lights img{position:absolute;left:0;top:0}
-.sai-caption{position:fixed;z-index:2147483002;pointer-events:none;transition:opacity .6s;right:4px;height:36px;border-radius:18px;background:linear-gradient(180deg,#ffffff1f,#ffffff0a 60%,#ffffff06);border:1px solid #ffffff22;box-shadow:inset 0 1px 0 #ffffff30,inset 0 -1px 0 #00000026,0 4px 14px #00000038;box-sizing:border-box}
-.sai-caption.own{display:flex;pointer-events:auto;-webkit-app-region:no-drag;overflow:hidden}
-html[data-sai-stage-idle] .sai-caption{opacity:0;pointer-events:none}
-html:has(body:fullscreen) .sai-caption{display:none}
-.sai-caption-btn{flex:1;display:grid;place-items:center;height:100%;padding:0;border:0;background:transparent;color:#f4f1ff;cursor:default;transition:background .15s,color .15s;-webkit-app-region:no-drag}
-.sai-caption-btn svg{width:10px;height:10px;overflow:visible}
-.sai-caption-btn:hover{background:#ffffff1c}
-.sai-caption-btn:active{background:#ffffff10}
-.sai-caption-btn.close:hover{background:#c42b1c;color:#fff}
 .sai-caption::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:4px;border-radius:0 0 4px 4px;background:radial-gradient(circle at 20% 0,#f4f8ff 0 1.4px,transparent 1.8px) 0 0/19px 4px repeat-x;opacity:.75}
 #sai-festive-lights img.bulb{transform-origin:11px 0;will-change:transform}
 #sai-festive-lights .glow{opacity:.7}
@@ -805,23 +675,15 @@ function lights(): Lights {
     const t = `translate(${(s.b.x - 11).toFixed(1)}px,${s.b.y.toFixed(1)}px) rotate(${(s.b.tilt + s.angle).toFixed(2)}deg) scale(${s.b.scale.toFixed(2)})`;
     if (t !== s.shown) { s.el.style.transform = t; s.shown = t; }
   };
-  // On Windows the window's buttons get a glass capsule of their own, like the other top-bar
-  // pills, so they sit in the theme instead of on a bare dark corner; the garland stops before it.
-  // It lives outside the lights: when they hide (Spotify's lyrics, stage mode) the window still
-  // needs its buttons. Stage mode's idle and full screen hide it (styles above).
-  const capsule = document.createElement("div");
-  capsule.className = "sai-caption";
-  const caption = captionWidth() ? ownCaption(capsule) : () => {};
-  let width = 0, end = 0, bar = 0;
+  // On Windows the garland stops before the window's buttons, which sit in a glass capsule of
+  // their own (caption.ts: in every look, not only in New Year mode).
+  let width = 0, end = 0;
   const draw = () => {
     const buttons = captionWidth();
-    const nav = document.querySelector(".Root__globalNav")?.getBoundingClientRect().height || 64;
     const stop = buttons ? innerWidth - buttons - 26 : innerWidth;
-    if (innerWidth === width && stop === end && nav === bar) return;
+    if (innerWidth === width && stop === end) return;
     width = innerWidth;
     end = stop;
-    bar = nav;
-    if (buttons) Object.assign(capsule.style, { width: `${buttons + 8}px`, top: `${Math.max(0, (Math.min(nav, 64) - 36) / 2).toFixed(1)}px` });
     const plan = warmLights(width, end);
     glow.src = `data:image/svg+xml,${encodeURIComponent(plan.glow)}`;
     garland.src = `data:image/svg+xml,${encodeURIComponent(plan.svg)}`;
@@ -842,7 +704,6 @@ function lights(): Lights {
       return el;
     });
     root.replaceChildren(glow, garland, ...swings.map((s) => s.el), ...sparks);
-    if (captionWidth() && !capsule.isConnected) document.body.append(capsule);
     fit();
   };
 
@@ -913,8 +774,6 @@ function lights(): Lights {
       removeEventListener("resize", draw);
       removeEventListener("mousemove", onMove);
       clearInterval(fitTimer);
-      caption();
-      capsule.remove();
       root.remove();
       for (const p of panes) p.remove();
     },

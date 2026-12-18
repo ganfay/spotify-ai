@@ -2,8 +2,10 @@
 // ad blocker). It must cost nothing when no look is saved: one read of local
 // storage for the look, one for New Year mode, two for the first-start hint and one for a
 // downloaded update; the release check waits 20 s and runs at most once an hour. Decisions 30, 35.
+// On Windows the window's buttons get their glass capsule (decision 46).
 
 import { applyAppearance, loadAppearance } from "./appearance";
+import { windowCaption } from "./caption";
 import { applyFestive, loadFestive, previewSleigh } from "./festive";
 import { firstStartHint } from "./hint";
 import { stageButton } from "./stage";
@@ -24,6 +26,10 @@ boot(() => {
     if (document.body) festiveOn();
     else addEventListener("DOMContentLoaded", festiveOn, { once: true });
   }
+  // Windows: the window's buttons in a glass capsule (nothing elsewhere: one class check).
+  const caption = () => { try { windowCaption(); } catch (e) { console.warn("[spotify-ai] window buttons:", e); } };
+  if (document.body) caption();
+  else addEventListener("DOMContentLoaded", caption, { once: true });
   // Stage mode: a button in the top bar; the view itself is built only when opened.
   const stage = () => { try { stageButton(); } catch (e) { console.warn("[spotify-ai] stage mode:", e); } };
   if (document.head) stage();
