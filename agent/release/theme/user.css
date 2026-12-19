@@ -266,11 +266,13 @@ html[data-sai-look] .main-yourLibraryX-libraryContainer div:has(> * > [role="col
 }
 
 /* The chips row of search results sticks at the very top, so it is clear while the
-   page is at rest and gets a solid backing (no rows showing through) once scrolled. */
-html[data-sai-look] .Root__main-view div:has(> .contentSpacing > .search-searchCategory-contentArea) {
+   page is at rest and gets a solid backing (no rows showing through) once scrolled.
+   Only a row that holds chips: Spotify 1.3.14 gives the same class to the whole track list
+   of a playlist, and the backing then covered its header as soon as the page moved. */
+html[data-sai-look] .Root__main-view div:has(> .contentSpacing > .search-searchCategory-contentArea [data-encore-id="chip"]) {
   background-color: transparent !important;
 }
-html[data-sai-look] .Root__main-view div:has(> .contentSpacing > .search-searchCategory-contentArea)::before {
+html[data-sai-look] .Root__main-view div:has(> .contentSpacing > .search-searchCategory-contentArea [data-encore-id="chip"])::before {
   content: "";
   position: absolute;
   inset: 0 0 -10px;
@@ -527,7 +529,10 @@ html[data-sai-theme="glass"] .Root__right-sidebar-peek {
    The panels reach down to the bottom of the window and scroll under them. This is the one place in
    the theme with a blur of what is behind: page content passes there, not only the backdrop.
    The song's capsule is the box inside .main-nowPlayingBar-left (that one is a size container and
-   cannot shrink to its content). Equal sides keep the controls in the middle of the window. */
+   cannot shrink to its content). Equal sides keep the controls in the middle of the window.
+   Spotify 1.3.14 dropped that box's class name: it is found by its test id there
+   (now-playing-widget-v2; "now-playing-widget" before). Exact ids: the song's byline inside
+   has "now-playing-widget-v2-byline". */
 html[data-sai-theme="glass"] .Root__top-container { padding-bottom: 0; } /* the gap above the empty bar row is the 8px */
 html[data-sai-theme="glass"] .Root__now-playing-bar {
   position: absolute;
@@ -541,7 +546,7 @@ html[data-sai-theme="glass"] .Root__now-playing-bar {
 html[data-sai-theme="glass"] .main-nowPlayingBar-nowPlayingBar { gap: 12px; height: 88px; }
 html[data-sai-theme="glass"] :is(.main-nowPlayingBar-left, .main-nowPlayingBar-right) { flex: 1 1 0; width: auto; min-width: min(340px, 30%); padding: 0; }
 html[data-sai-theme="glass"] .main-nowPlayingBar-center { flex: 0 1 1000px; width: auto; min-width: 0; max-width: none; padding: 15px 36px; }
-html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-nowPlaying, .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
+html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-nowPlaying, .Root__now-playing-bar :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"]), .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
   box-sizing: border-box;
   height: 88px;
   border: 1px solid var(--sai-rim);
@@ -551,7 +556,7 @@ html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-nowPlaying, .main-nowPla
   box-shadow: var(--sai-float-shadow);
   pointer-events: auto;
 }
-html[data-sai-theme="glass"] .main-nowPlayingWidget-nowPlaying { width: fit-content; max-width: min(100%, 440px); padding-inline: 16px 22px; }
+html[data-sai-theme="glass"] :is(.main-nowPlayingWidget-nowPlaying, .Root__now-playing-bar :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"])) { width: fit-content; max-width: min(100%, 440px); padding-inline: 16px 22px; }
 html[data-sai-theme="glass"] .main-nowPlayingBar-extraControls { flex: 0 1 auto; min-width: 0; padding: 0 22px; }
 /* A width, not only a flex basis: otherwise the slider does not count when the capsule takes its size from its content. */
 html[data-sai-theme="glass"] .main-nowPlayingBar-volumeBar { width: 125px; }
@@ -572,7 +577,7 @@ html[data-sai-theme="glass"] :is(
 html[data-sai-theme="glass"] .notistack-SnackbarContainer { bottom: 105px; }
 /* The lyrics view without its controls: Spotify stretches it over the bar's row, which is empty here. */
 html[data-sai-theme="glass"] .Root__cinema-view.Root__cinema-view--controls-hidden { margin-bottom: 0; }
-html[data-sai-theme="glass"] .Root__top-container:has(> .Root__cinema-view--controls-hidden) :is(.main-nowPlayingWidget-nowPlaying, .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
+html[data-sai-theme="glass"] .Root__top-container:has(> .Root__cinema-view--controls-hidden) :is(.main-nowPlayingWidget-nowPlaying, .Root__now-playing-bar :is([data-testid="now-playing-widget"], [data-testid="now-playing-widget-v2"]), .main-nowPlayingBar-center, .main-nowPlayingBar-extraControls) {
   border-color: transparent; background: none; box-shadow: none; backdrop-filter: none;
 }
 /* ---- Glass: the list under the search field. It lies over the page, so it is blurred glass
@@ -615,6 +620,21 @@ html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] { border-radius: 
 html[data-sai-theme="glass"] [data-tippy-root] .main-contextMenu-tippy:has(> [role="tooltip"]) { border-radius: 10px !important; padding: 6px 10px !important; }
 html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] :is(button, a)[role^="menuitem"] { border-radius: 8px; }
 html[data-sai-theme="glass"] [data-tippy-root] ul[role="menu"] :is(button, a)[role^="menuitem"]:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background-color: rgba(255,255,255,.1) !important;
+}
+/* Spotify 1.3.14 (Windows, macOS) draws menus with Encore: the list is a div, its rows are divs,
+   and a sub-menu is a popover beside the list inside the same [data-tippy-root], not inside the
+   list. So each of them blurs the page itself: the list, and the popover around a sub-menu. */
+html[data-sai-theme="glass"] [data-tippy-root] #context-menu > div[role="menu"],
+html[data-sai-theme="glass"] [data-tippy-root] div:has(> div[role="menu"]):not(#context-menu) {
+  background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.03) 50%), rgba(16,16,24,.72) !important;
+  box-shadow: 0 16px 40px rgba(0,0,0,.45), inset 0 0 0 1px var(--sai-rim), inset 0 1px 0 rgba(255,255,255,.12) !important;
+  backdrop-filter: var(--sai-float-blur);
+  border-radius: 14px !important;
+}
+html[data-sai-theme="glass"] [data-tippy-root] div:has(> div[role="menu"]):not(#context-menu) > div[role="menu"] { background: none !important; }
+html[data-sai-theme="glass"] [data-tippy-root] div[role="menu"] > [role^="menuitem"] { border-radius: 8px; }
+html[data-sai-theme="glass"] [data-tippy-root] div[role="menu"] > [role^="menuitem"]:is(:hover, :focus-visible, [aria-expanded="true"], [data-focused]) {
   background-color: rgba(255,255,255,.1) !important;
 }
 html[data-sai-theme="glass"] .GenericModal__overlay [role="dialog"] > :first-child { border-radius: 20px !important; }
@@ -660,6 +680,10 @@ html[data-sai-theme="glass"]:not(.spotify__os--is-macos) #global-nav-bar .main-g
   -webkit-app-region: drag; /* the window can still be moved by the corner around that menu */
 }
 html[data-sai-theme="glass"]:not(.spotify__os--is-macos) #global-nav-bar .main-globalNav-historyButtons > * { -webkit-app-region: no-drag; }
+/* Our own window buttons are on (Windows, src/core/caption.ts): hiding the system ones hides that
+   menu too, so the glass no longer reaches back under it. */
+html[data-sai-theme="glass"][data-sai-own-caption] #global-nav-bar .main-globalNav-historyButtons { margin-inline-start: 0; padding-inline: 8px !important; }
+html[data-sai-theme="glass"][data-sai-own-caption]:not(.spotify__os--is-macos) #global-nav-bar .main-globalNav-historyButtonsSpacer { display: none; }
 /* Spotify keeps 52px for the macOS buttons; Spicetify gives that spacer and the 28px one the same name. */
 html[data-sai-theme="glass"].spotify__os--is-macos #global-nav-bar .main-globalNav-historyButtonsSpacer { width: calc(5200px / var(--zoom-level, 100)); }
 html[data-sai-theme="glass"] #global-nav-bar .main-globalNav-contentRight > .main-actionButtons { gap: 8px; }
